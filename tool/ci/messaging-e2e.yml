@@ -1,0 +1,281 @@
+# Uplink's live end-to-end suite (test/live and test/live_relays_test.dart: the app's own classes on the twenty real
+# relays and Monad's testnet), run by CI (Matt, 2026-12-11: "code quality reports, unit tests, e2e tests, and more").
+# It had only ever run on Matt's Mac.
+#
+# WHERE THIS RUNS. Uplink's own repository (UplinkMessenger/Uplink) can't start a job: its account's runners are locked
+# for billing (tool/lib/runners.mjs). Its Windows and Linux builds run in InfamousVague/glyph, which holds each release in
+# messaging/, and so does this: it is glyph's .github/workflows/messaging-e2e.yml. This file in the app's tool/ci/ is its
+# source; copy it there whole, as it is.
+#
+# WHEN.
+#   - Every day at 07:41 UTC (02:41 in New York). Nobody works then: of three weeks' commits none was made between 06:00
+#     and 08:00 UTC, and the sessions' load tests follow the commits. Uplink-main has one core, and two things of its own
+#     are over by then: its daily timers at 00:00 and Ubuntu's updates, 06:00 to 07:00. GitHub starts a schedule late when
+#     it is busy, on the hour above all; six quiet hours follow this one.
+#   - After each release. Glyph's main is given the release before it is out (the Windows and Linux builds are made from
+#     it), and the relays and feeds are changing until then, so the first job waits until every feed says the version
+#     (tool/ci/release-out.sh), up to five and a half hours. A day's run that finds a release on its way out leaves it to
+#     that wait.
+#   - By hand: gh workflow run messaging-e2e.yml --repo InfamousVague/glyph [-f files=test/live/notes_live_test.dart]
+#     [-f relays=sea,ewr]. A run of a part of the suite publishes nothing.
+#   - A push to a branch named ci-e2e-* (a trial of this file, or of code not out yet), at once. Lines in its commit's
+#     message say what runs, the whole suite unsaid: "Files: test/live/relays_live_test.dart", "Relays: sea,ewr",
+#     "Dry: yes" (every step, but with one file whose tests are skipped, and no relay asked anything).
+#
+# NEVER TWICE AT ONCE. The suite's job is one at a time over every branch (concurrency); another waits for it.
+#
+# WHAT A FAILURE DOES (tool/ci/live_e2e.dart, which says it in full). A file with a failing test is run once more, a
+# minute later; a test that passes either time has passed, and is named as having needed the second go. One that fails
+# both times is named on the run's page with its relay and whose fault it is: Uplink's, the runner's (its network, its
+# clock, its one address) or someone else's (Monad's server, Tor's network). The run turns red, and GitHub writes to the
+# repository's owner, only where a failure is Uplink's, after everything is published.
+#
+# WHERE THE RESULTS GO. The run's page. The app's Settings › E2E & Unit Tests, on glyph's branch test-status
+# (tool/ci/publish-test-status.sh). The README's badge, status/Uplink/e2e.json on glyph's branch ci-status
+# (tool/ci/ci-status.sh). A trial's go to test-status-<branch> and ci-status-trial. Glyph is public, and so are its logs:
+# the suite uses only identities made for the run, no secret, and nobody's account.
+name: Uplink's live E2E suite
+
+on:
+  push:
+    branches:
+      - main
+      - 'ci-e2e-*'
+    paths:
+      - 'messaging/pubspec.yaml'
+      - 'messaging/tool/ci/live_e2e.dart'
+      - '.github/workflows/messaging-e2e.yml'
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Only these files, a space between them (test/live/notes_live_test.dart); empty, the whole suite
+        default: ''
+      relays:
+        description: In the tests that walk every relay, only these, by code (sea,ewr); empty, all twenty
+        default: ''
+
+# Read alone, but for the last job, which writes the results' branches with the run's own GITHUB_TOKEN: no other key.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: messaging
+
+jobs:
+  # What runs, of which app, and whether it is time.
+  ready:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 355
+    outputs:
+      run: ${{ steps.time.outputs.run }}
+      files: ${{ steps.what.outputs.files }}
+      relays: ${{ steps.what.outputs.relays }}
+      dry: ${{ steps.what.outputs.dry }}
+      publish: ${{ steps.what.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: What runs
+        id: what
+        env:
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          FILES: ${{ inputs.files }}
+          RELAYS: ${{ inputs.relays }}
+          SAID: ${{ github.event.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dry=no
+          if [ "$EVENT" = push ] && [ "$BRANCH" != main ]; then
+            line() { printf '%s\n' "$SAID" | sed -n "s/^$1: *//p" | head -1; }
+            FILES=$(line Files) RELAYS=$(line Relays)
+            [ "$(line Dry)" != yes ] || dry=yes
+          fi
+          [[ "$FILES" =~ ^(test/[A-Za-z0-9_/]+_test\.dart( |$))*$ ]] || { echo "Not test files: $FILES" >&2; exit 1; }
+          [[ "$RELAYS" =~ ^([a-z]{3}(,|$))*$ ]] || { echo "Not relays: $RELAYS" >&2; exit 1; }
+          # A part of the suite never stands in for the whole: only a trial's own branches are given it.
+          publish=yes
+          if [ "$BRANCH" = main ] && [ -n "$FILES$RELAYS" ]; then publish=no; fi
+          version=$(sed -n 's/^version: *\([^ +]*\).*/\1/p' pubspec.yaml)
+          # The push that brought this version, for how long ago it was.
+          since=$(gh api "repos/$GITHUB_REPOSITORY/commits?path=messaging/pubspec.yaml&sha=$GITHUB_SHA&per_page=1" --jq '.[0].commit.committer.date')
+          {
+            echo "files=$FILES"
+            echo "relays=$RELAYS"
+            echo "dry=$dry"
+            echo "publish=$publish"
+            echo "version=$version"
+            echo "since=$since"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Wait for the release to be out
+        id: time
+        env:
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          VERSION: ${{ steps.what.outputs.version }}
+          SINCE: ${{ steps.what.outputs.since }}
+        run: |
+          out() { bash tool/ci/release-out.sh "$VERSION"; }
+          run=yes
+          if [ "$EVENT" = push ] && [ "$BRANCH" = main ]; then
+            # 66 looks, five minutes apart.
+            for look in $(seq 66); do
+              if out; then break; fi
+              if [ "$look" = 66 ]; then run=no; else sleep 300; fi
+            done
+            [ "$run" = yes ] || echo "Uplink $VERSION wasn't out on every platform in five and a half hours, so the live suite didn't run. The next day's run does." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$EVENT" = schedule ] && ! out && [ $(($(date +%s) - $(date -d "$SINCE" +%s))) -lt 21600 ]; then
+            run=no
+            echo "Uplink $VERSION is on its way out: the run that waits for it has the live suite." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  suite:
+    needs: ready
+    if: needs.ready.outputs.run == 'yes'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    # One live suite at a time, whatever branch it is of: two would load uplink-main's one core twice over.
+    concurrency:
+      group: uplink-live-suite
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # The Flutter the Mac builds with (pubspec.yaml's environment; tool/release.mjs), as messaging-linux.yml has it.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # The direct network's core, for the Tor test, as messaging-linux.yml builds it. One that won't build holds nothing
+      # else up: that test is skipped, and named as skipped.
+      - name: Rust, as rust-toolchain.toml names it
+        continue-on-error: true
+        working-directory: messaging/native/p2p
+        run: |
+          rustup toolchain install --no-self-update
+          rustc --version
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        continue-on-error: true
+        with:
+          workspaces: messaging/native/p2p
+
+      - name: Build the core
+        continue-on-error: true
+        working-directory: messaging/native/p2p
+        run: |
+          cargo build --release --locked
+          echo "GHOST_P2P_LIB=$PWD/target/release/libghost_p2p.so" >> "$GITHUB_ENV"
+
+      # The TypeScript SDK, for the test that holds the app's automod and the SDK's to one another: it is skipped without.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        id: sdk
+        continue-on-error: true
+        with:
+          repository: UplinkMessenger/uplink-sdk
+          path: uplink-sdk
+          persist-credentials: false
+
+      # The SDK is run from its TypeScript as it stands, which Node does from 22.18.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        continue-on-error: true
+        with:
+          node-version: 24
+
+      - name: The SDK's own packages
+        if: steps.sdk.outcome == 'success'
+        continue-on-error: true
+        working-directory: uplink-sdk/js
+        run: |
+          npm ci --ignore-scripts
+          echo "UPLINK_SDK=$GITHUB_WORKSPACE/uplink-sdk" >> "$GITHUB_ENV"
+
+      # Its own limits (40 minutes, and 20 for what failed) are inside this one.
+      - name: The live suite
+        timeout-minutes: 80
+        env:
+          FILES: ${{ needs.ready.outputs.files }}
+          UPLINK_LIVE_RELAYS: ${{ needs.ready.outputs.relays }}
+          DRY: ${{ needs.ready.outputs.dry }}
+        run: |
+          read -ra files <<<"$FILES"
+          dry=()
+          [ "$DRY" != yes ] || dry=(--dry)
+          dart run tool/ci/live_e2e.dart --out "$RUNNER_TEMP/e2e" "${dry[@]}" ${files[@]+-- "${files[@]}"}
+          cat "$RUNNER_TEMP/e2e/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/e2e
+          retention-days: 30
+
+  # The results' branches, written by a job that runs none of the tests: the suite's own has nothing it could write with.
+  publish:
+    needs: [ready, suite]
+    if: ${{ !cancelled() && (needs.suite.result == 'success' || needs.suite.result == 'failure') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RESULTS: ${{ github.ref_name == 'main' && 'test-status' || format('test-status-{0}', github.ref_name) }}
+      CI_STATUS: ${{ github.ref_name == 'main' && 'ci-status' || 'ci-status-trial' }}
+      PUBLISH: ${{ needs.ready.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/e2e
+
+      - name: The badge's file
+        id: came
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/e2e/result.json" ]; then
+            state=$(jq -r .state "$RUNNER_TEMP/e2e/result.json") says=$(jq -r .says "$RUNNER_TEMP/e2e/result.json")
+          else
+            state=unknown says="the run didn't finish"
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "says=$says" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = yes ]; then bash tool/ci/ci-status.sh Uplink e2e "$state" "$says" "$(bash tool/ci/app-commit.sh)"; else echo "A part of the suite: nothing is published."; fi
+
+      # tool/test_status.dart writes the app's file, which needs the app's packages resolved.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: ${{ !cancelled() && env.PUBLISH == 'yes' }}
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - name: The app's page of tests
+        if: ${{ !cancelled() && env.PUBLISH == 'yes' }}
+        run: |
+          [ -f "$RUNNER_TEMP/e2e/e2e.jsonl" ] || { echo "Nothing ran: the page keeps what it had."; exit 0; }
+          flutter pub get
+          bash tool/ci/publish-test-status.sh e2e "$RUNNER_TEMP/e2e/e2e.jsonl"
+
+      # Last, so that everything is published first.
+      - name: Red where Uplink failed
+        if: ${{ !cancelled() && steps.came.outputs.state == 'failed' }}
+        env:
+          SAYS: ${{ steps.came.outputs.says }}
+        run: |
+          echo "::error title=The live suite failed::$SAYS. The suite job's page names each test, its relay and what went wrong."
+          exit 1

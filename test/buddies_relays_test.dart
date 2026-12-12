@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_relay/federation.dart' show FedMode;
 
 import 'support/hub_pair.dart';
 import 'support/relay_app.dart';
@@ -57,5 +58,30 @@ void main() {
     await until(() => alex.buddies.friends.length == 1 && maya.buddies.friends.length == 1,
         'states: ${alex.buddies.all.map((x) => x.state)} / ${maya.buddies.all.map((x) => x.state)}');
     expect([alex.buddies.all.length, maya.buddies.all.length], [1, 1]);
+  });
+
+  // A request goes in the clear, which nothing answers: add waited the switchboard's four seconds (CarrierTraits.ackWait)
+  // for an answer that never came, every time (found with the live suite, 2026-12-11; Matt: "start on … anything else
+  // you found"). What the relay itself said of it is what the app shows, and came before.
+  test('add returns as soon as the relay has the request, and says as before whether it could be passed on', () async {
+    final island = net.relay('island.test', mode: FedMode.off);
+    final alex = await app('alex', a), maya = await app('maya', b), sam = await app('sam', a);
+    final ivo = await app('ivo', island);
+    final ackWait = alex.hub.traits.ackWait;
+    Future<Duration> timed(Future<void> Function() f) async {
+      final took = Stopwatch()..start();
+      await f();
+      return took.elapsed;
+    }
+
+    // Someone on the same relay, and someone on another that talks: handed over, passed on.
+    expect(await timed(() => alex.buddies.add('sam')), lessThan(ackWait ~/ 4));
+    expect(await timed(() => alex.buddies.add('maya@b.test')), lessThan(ackWait ~/ 4));
+    await until(() => sam.buddies.requests.isNotEmpty && maya.buddies.requests.isNotEmpty, 'the requests never came');
+    expect([alex.hub.passedOn(maya.id), alex.buddies.unreached(alex.buddies.byId(maya.id)!)], [true, false], reason: 'her relay took it');
+
+    // From a relay that passes nothing to other relays: kept there, and the app says it couldn't be passed on yet.
+    expect(await timed(() => ivo.buddies.add('maya@b.test')), lessThan(ackWait ~/ 4));
+    expect(ivo.buddies.unreached(ivo.buddies.byId(maya.id)!), isTrue);
   });
 }

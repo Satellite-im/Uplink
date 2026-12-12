@@ -8,6 +8,8 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' as mkv;
 import 'package:video_player/video_player.dart';
 
+import '../files/held_player.dart';
+import '../files/media_inside.dart';
 import 'video_tracks.dart';
 
 /// What the player shows of a video, from whichever engine plays it (lib/ui/video_screen.dart draws its controls from
@@ -91,7 +93,8 @@ abstract class VideoEngine extends ValueNotifier<VideoNow> {
   static bool get usesMediaKit => !kIsWeb && (PlatformInfo.isAndroid || PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux);
 
   /// Opens [path], a file or an http address (a Files-space file served as it comes down, lib/files/file_stream.dart);
-  /// once it is ready [value] says so, or says why not in [VideoNow.error]. Never throws.
+  /// once it is ready [value] says so, or says why not in [VideoNow.error]. Never throws. One that is no video or sound
+  /// inside is never given to the player (lib/files/media_inside.dart): its error is [NotPlayable]'s.
   Future<void> open(String path);
 
   /// Whether [path] is an http(s) address to stream from, not a file on this device.
@@ -138,8 +141,21 @@ class VideoPlayerEngine extends VideoEngine {
   VideoPlayerController? _video;
   String? _path;
 
+  /// How long the beginning of a file served as it comes down may take to come.
+  static const _patience = Duration(seconds: 20);
+
+  /// Let go of while it was being looked into: no player is made after that.
+  bool _gone = false;
+
   @override
   Future<void> open(String path) async {
+    try {
+      await playableAt(path).timeout(_patience);
+    } catch (e) {
+      _set(value.copyWith(error: '$e'));
+      return;
+    }
+    if (_gone) return;
     final video = VideoEngine.isAddress(path) ? VideoPlayerController.networkUrl(Uri.parse(path)) : VideoPlayerController.file(File(path));
     _video = video;
     _path = path;
@@ -264,6 +280,7 @@ class VideoPlayerEngine extends VideoEngine {
 
   @override
   Future<void> release() async {
+    _gone = true;
     final video = _video;
     _video = null;
     if (video == null) return;
@@ -287,8 +304,7 @@ class MediaKitEngine extends VideoEngine {
   @override
   Future<void> open(String path) async {
     try {
-      mk.MediaKit.ensureInitialized();
-      final player = mk.Player();
+      final player = heldPlayer();
       _player = player;
       _controller = mkv.VideoController(player);
       final s = player.stream;
@@ -317,7 +333,7 @@ class MediaKitEngine extends VideoEngine {
           }
         }));
       final address = VideoEngine.isAddress(path);
-      await player.open(mk.Media(address ? path : Uri.file(path).toString()), play: false);
+      await openHeld(player, path, play: false).timeout(address ? _patienceStreamed : _patience);
       await loaded.future.timeout(address ? _patienceStreamed : _patience);
       _aspect();
       _set(value.copyWith(ready: true));

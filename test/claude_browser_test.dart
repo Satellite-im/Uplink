@@ -60,6 +60,10 @@ void main() {
       });
       saves = await Directory.systemTemp.createTemp('claude-browser');
       browser = ClaudeBrowser(saves);
+      // The first Chrome a fresh machine starts can take longer than the app waits for one (a runner of CI's,
+      // 2026-12-11: more than its 20 seconds). Started here, where a slow one fails no test; the next call starts it
+      // again if it must.
+      await browser('list_tabs', {});
     });
 
     tearDownAll(() async {
@@ -225,6 +229,26 @@ void main() {
       expect(r.error, isTrue);
       expect(textOf(r), 'Error: computer is not enabled in this environment.');
     });
+
+    test('a browser that won\'t start is started again on the next call', () async {
+      // A Chrome that ends at its first start and is the real one after that.
+      final flag = File('${saves.path}/started');
+      final once = File('${saves.path}/chrome-once')..writeAsStringSync('#!/bin/sh\nif [ ! -e "${flag.path}" ]; then touch "${flag.path}"; exit 1; fi\nexec "$chrome" "\$@"\n');
+      await Process.run('chmod', ['+x', once.path]);
+      final slow = ClaudeBrowser(saves, executable: once.path);
+      addTearDown(slow.close);
+      final most = ClaudeBrowser.startWait;
+      ClaudeBrowser.startWait = const Duration(seconds: 1);
+      addTearDown(() => ClaudeBrowser.startWait = most);
+      final first = await slow('navigate', {'url': '$base/'});
+      expect(first.error, isTrue);
+      expect(textOf(first), 'Error: The browser (${once.path}) did not start within 1 seconds.');
+      ClaudeBrowser.startWait = most;
+      final second = await slow('navigate', {'url': '$base/'});
+      expect(second.error, isFalse, reason: textOf(second));
+      expect(textOf(second), 'Navigated to $base/.');
+      expect(stateOf(second)['tabs'], hasLength(1));
+    }, testOn: '!windows');
 
     test('closed, it says so and leaves no Chrome behind', () async {
       final other = ClaudeBrowser(saves);

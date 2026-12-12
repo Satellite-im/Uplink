@@ -1,0 +1,15 @@
+{
+  "about": "Libraries that come into the app already built, inside a package from pub.dev, so no lock file names them: each by the commit of its release, which OSV can be asked about (tool/ci/security.mjs). `in` is the package and the version it was read from (the library's own version string, `strings -a <library> | grep -i version`). When pubspec.lock moves a package on, its libraries are read again and this is brought up to date: until then the check says so.",
+  "repo": "Uplink",
+  "libraries": [
+    {"name": "FFmpeg", "version": "n6.0", "git": "https://github.com/FFmpeg/FFmpeg", "commit": "ea3d24bbe3c58b171e55fe2151fc7ffaca3ab3d2", "in": ["media_kit_libs_macos_video 1.1.4", "media_kit_libs_windows_video 1.0.11", "media_kit_libs_android_video 1.3.8"]},
+    {"name": "mpv", "version": "v0.36.0", "git": "https://github.com/mpv-player/mpv", "commit": "f4210f84906c3b00a65fba198c8127b6757b9350", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "libxml2", "version": "v2.11.5", "git": "https://github.com/GNOME/libxml2", "commit": "2b998a4ffbdfea04fc6a620721abc690a15743af", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "libpng", "version": "v1.6.40", "git": "https://github.com/pnggroup/libpng", "commit": "f135775ad4e5d4408d2e12ffcc71bb36e6b48551", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "FreeType", "version": "VER-2-13-2", "git": "https://github.com/freetype/freetype", "commit": "920c5502cc3ddda88f6c7d85ee834ac611bb11cc", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "HarfBuzz", "version": "8.1.1", "git": "https://github.com/harfbuzz/harfbuzz", "commit": "1d665c2b521512cdd56964138fc601debd1f1177", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "Mbed TLS", "version": "v3.4.1", "git": "https://github.com/Mbed-TLS/mbedtls", "commit": "72718dd87e087215ce9155a826ee5a66cfbe9631", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "dav1d", "version": "1.2.1", "git": "https://github.com/videolan/dav1d", "commit": "8a6f054ef1e0f7886bc6e53e6be97c427154fe85", "in": ["media_kit_libs_macos_video 1.1.4"]},
+    {"name": "FriBidi", "version": "v1.0.13", "git": "https://github.com/fribidi/fribidi", "commit": "b54871c339dabb7434718da3fed2fa63320997e5", "in": ["media_kit_libs_macos_video 1.1.4"]}
+  ]
+}

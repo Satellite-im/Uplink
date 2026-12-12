@@ -25,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readPins, staleFor } from './lib/helper_pins.mjs';
 import { requireNotes } from './lib/notes.mjs';
 import { RUNS_IN, finished, runnerFor, started } from './lib/runners.mjs';
 import { LINUX_DEB, LINUX_TAR, updateSigner } from './lib/update_sign.mjs';
@@ -61,6 +62,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pubspec = readFileSync(join(ROOT, 'pubspec.yaml'), 'utf8');
 const [, versionName, versionCode] = pubspec.match(/^version:\s*([0-9.]+)\+(\d+)/m) ?? fail('No version in pubspec.yaml.');
 requireNotes(ROOT, versionName, args, fail);
+// The helpers it fetches (lib/inbox/helper_pins.g.dart) are for the source this release has, as the Mac's are held to
+// (tool/lib/helper_pins.mjs): a release never fetches a helper older than its source. The Linux app carries none to run
+// in a stale one's place, so nothing is built until they are published anew.
+const stale = staleFor(readPins(ROOT), 'linux-x64', ROOT);
+if (stale.length) fail(`Pinned for Linux for other source than this copy's (sidecar/): ${stale.join(', ')}. Publish ${stale.length === 1 ? 'it' : 'them'} first: node tool/release-helpers.mjs --platform linux-x64 --publish. Nothing was built.`);
 // linux.json's two files are signed with the release key, which the app believes and nothing else
 // (tool/lib/update_sign.mjs, lib/desktop/updates.dart UpdateSignature): looked for before anything is built.
 const signer = updateSigner(ROOT, fail);

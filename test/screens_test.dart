@@ -1014,7 +1014,7 @@ void main() {
       // would pick media_kit (lib/ui/video_engine.dart), which the stand-in doesn't reach.
       VideoPlayerPlatform.instance = FakeVideoPlayer();
       VideoEngine.make = VideoPlayerEngine.new;
-      await _shoot(tester, sheet, const VideoScreen(path: '/tmp/none.mp4', title: 'Maya Chen'), '21-video', dark: dark);
+      await _shoot(tester, sheet, const VideoScreen(path: 'test/fixtures/media/true.mp4', title: 'Maya Chen'), '21-video', dark: dark);
       expect(find.text('2:40'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 4));

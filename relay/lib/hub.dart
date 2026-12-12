@@ -80,7 +80,9 @@ class Hub {
         _passSaltGiven = passSalt,
         moves = moves ?? accounts?.moves ?? handles?.moves ?? Moves(dataDir: dataDir, now: now) {
     handles?.moves ??= this.moves;
-    this.moves.listen(_moveChanged);
+    this.moves
+      ..knows = ((id) => (handles?.holdsAName(id) ?? false) || accounts?.accountOf(id) != null)
+      ..listen(_moveChanged);
     federation?.bind(deliver: deliver, isHere: _isHere, knows: _knows, ownNumber: _nonces.contains, handles: handles, moves: this.moves);
     final fed = federation;
     if (fed != null) {

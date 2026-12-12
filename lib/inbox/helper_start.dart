@@ -50,6 +50,47 @@ Future<void> forgetHelperFiles(String dir) async {
   }
 }
 
+/// Whether an earlier sign-out left something of the account in a network's folder [dir]. Until 0.13.64 (2026-12-12)
+/// signing out of Signal or WhatsApp emptied the chats and left people's names and numbers in the same file, and until
+/// 0.13.62 no network's files went.
+///
+/// Never where a sign-in is kept, whether or not it can be read just now (its key may only be locked away), nor where a
+/// chat is: one the network itself ended keeps its chats to be read.
+Future<bool> leftBehind(String dir) async {
+  try {
+    for (final session in const ['session.json', 'sessions.json']) {
+      if (await File('$dir/$session').exists()) return false;
+    }
+    final kept = File('$dir/chats.json');
+    if (await kept.exists()) {
+      // A file with chats in it says so at its start, and is not read whole for this.
+      final start = await kept.openRead(0, 200).expand((b) => b).toList();
+      if (!RegExp(r'"(chats|rooms)":\{\}').hasMatch(String.fromCharCodes(start))) return false;
+      final all = jsonDecode(await kept.readAsString()) as Map;
+      bool empty(String what) => switch (all[what]) { null => true, final Map m => m.isEmpty, final List l => l.isEmpty, _ => false };
+      if (!const ['chats', 'rooms', 'messages', 'workspaces'].every(empty)) return false;
+      if (!const ['names', 'numbers', 'avatars', 'groups'].every(empty)) return true;
+    }
+    return await Directory('$dir/files').exists();
+  } catch (e) {
+    debugPrint('$dir: $e');
+    return false;
+  }
+}
+
+/// Clears it, for a network that is switched off and so has no helper to say whether it is signed in; one switched on is
+/// asked first (each network's _askWhere).
+Future<void> clearLeftBehind(String dir) async {
+  if (!await leftBehind(dir)) return;
+  try {
+    final kept = File('$dir/chats.json');
+    if (await kept.exists()) await kept.delete();
+  } catch (e) {
+    debugPrint('$dir: $e');
+  }
+  await forgetHelperFiles(dir);
+}
+
 /// The key a helper seals its session file with (sidecar seal.go): made here, one for each network, kept where this
 /// device keeps the account's words (the Keychain on a Mac, Android's vault; on Windows and Linux, which have no
 /// keychain of Uplink's yet, a file only this person can read), and handed to the helper as the first line on its

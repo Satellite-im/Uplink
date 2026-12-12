@@ -1,24 +1,33 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/account/account.dart';
 import 'package:ghost_messaging/account/account_crypto.dart';
 import 'package:ghost_messaging/account/bip39_words.dart';
 import 'package:ghost_messaging/circles/circle_keys.dart' show CircleKeys;
+import 'package:ghost_messaging/files/drive.dart' show Drive;
 import 'package:ghost_messaging/files/files_store.dart' show FilesStore;
 import 'package:ghost_messaging/inbox/inbox.dart' show InboxNetwork;
 import 'package:ghost_messaging/me/me.dart' show Me, MemoryMeStore;
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/forward_secrecy.dart' show ForwardSecrecy;
-import 'package:ghost_messaging/net/hub_carrier.dart' show KeysSigner;
+import 'package:ghost_messaging/net/hub_carrier.dart' show HubCarrier, KeysSigner;
+import 'package:ghost_messaging/net/packet.dart' show Envelope;
 import 'package:ghost_messaging/net/net.dart' show Net;
 import 'package:ghost_messaging/net/p2p/p2p.dart' show P2p;
 import 'package:ghost_messaging/sms.dart' show Sms;
 import 'package:ghost_relay/accounts.dart';
 import 'package:ghost_relay/handles.dart';
 import 'package:ghost_relay/texts.dart';
+
+import 'package:ghost_messaging/wallet/wallet.dart';
+import 'support/wallet_harness.dart' show MemoryVault, testConfig;
+import 'support/direct_world.dart' show PlainCarrier;
 
 /// Making an Uplink account and signing in to it on other devices, end to end against the relay's own accounts and
 /// handles (relay/lib/accounts.dart, handles.dart) in this process (Matt, 2026-11-17: "We need to have a way to login to
@@ -227,6 +236,28 @@ class _Stuck extends Device {
   }
 }
 
+/// A device whose Files are the app's own kind, on a store of the test's.
+class _DriveDevice extends Device implements AccountLeavesDrive {
+  _DriveDevice(super.relayAccounts, super.handles, this.files);
+  final FilesStore files;
+  @override
+  Future<void> leaveDrive() => AppAccountProfiles(files: files, networks: const []).leaveDrive();
+}
+
+class _KeptHub extends HubCarrier {
+  _KeptHub(this.d) : super(url: 'ws://127.0.0.1:9/hub', signer: KeysSigner(d.keys));
+  final Device d;
+  final _out = StreamController<Map<String, dynamic>>.broadcast();
+  @override
+  Stream<Map<String, dynamic>> get handles => _out.stream;
+  @override
+  bool sayHandles(Map<String, Object?> what) {
+    d.handles.came(d.connection, (m) => scheduleMicrotask(() => _out.add(Map<String, dynamic>.from(m))), key: d.keys.public);
+    unawaited(d.handles.said(d.connection, what));
+    return true;
+  }
+}
+
 void main() {
   late FakeTexts texts;
   late Handles handles;
@@ -412,6 +443,176 @@ void main() {
 
   // docs/OPEN_NETWORK.md, section 1: the node key is the device's, and a device that leaves an account takes nothing of
   // it along: not the key its node id is made from, nor the cards of the account's friends, nor what it told whom.
+  group('out of the account, its keys leave this run\'s memory at once (the audit of 2026-12-12)', () {
+    /// The app's routes and Settings › Me as [d] runs them, reading the account's secrets from where [d] keeps them:
+    /// the copy key ([Net.mine]) and the synced entries' key ([Me.curlReady]) are both made from the words.
+    Future<void> running(Device d) async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      HttpOverrides.global = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), (call) async {
+        final a = call.arguments is Map ? call.arguments as Map : const {};
+        switch (call.method) {
+          case 'netIdentity':
+            return {'id': d.keys.id, 'key': base64Encode(d.keys.public)};
+          case 'netSign':
+            return NetCrypto.sign(d.keys, (a['message'] as List).cast<int>());
+          case 'netPeers' || 'netSmsDrain':
+            return const <Object>[];
+          case 'secretRead':
+            return d.secrets['${a['name']}'];
+        }
+        return null;
+      });
+      await Net.instance.start(AppState(), carriers: [PlainCarrier('hub')]);
+      final hub = HubCarrier(url: 'ws://127.0.0.1:9/hub', signer: KeysSigner(d.keys));
+      await Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => hub);
+      addTearDown(() async {
+        await Net.instance.shutdown();
+        await Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null);
+        Me.instance.forgetCurlKey();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ghost_messaging/sms'), null);
+      });
+    }
+
+    Future<void> holdsThem(Device d) async {
+      expect((await Net.instance.mine())?.key, isNotNull, reason: 'the copy key is read');
+      expect(Net.instance.byId(d.keys.id)?.key, isNotNull);
+      expect(await Me.instance.curlReady(), isTrue, reason: 'and the synced entries\' key');
+    }
+
+    Future<void> holdsNone(String id, Device d) async {
+      expect(await Net.instance.mine(), isNull, reason: 'the copy key is gone');
+      expect(Net.instance.byId(id), isNull, reason: 'so nothing from the account\'s own name opens');
+      expect((await Net.instance.sendMine(Envelope(kind: 'mine'))).sent, isFalse, reason: 'and nothing is sent to it');
+      expect(await Me.instance.curlReady(), isFalse, reason: 'the synced entries\' key is gone');
+      expect(d.store.choice('kept_key', ''), isEmpty, reason: 'and the kept lists\' key from the preferences');
+    }
+
+    test('removed from another device', () async {
+      final (phone, _) = await made();
+      final laptop = Device(accounts, handles);
+      await laptop.account.finish(await laptop.account.signInWithPassword('maya', 'correct horse battery'));
+      laptop.store.set('kept_key', 'ab' * 32);
+      await running(laptop);
+      await holdsThem(laptop);
+      final id = laptop.keys.id;
+      final theirs = (await phone.account.devices()).firstWhere((d) => !d.here);
+      await phone.account.removeDevice(theirs.id);
+      await laptop.account.check();
+      expect(laptop.account.removedHere, isTrue);
+      await holdsNone(id, laptop);
+    });
+
+    test('signed out', () async {
+      final (phone, _) = await made();
+      phone.store.set('kept_key', 'cd' * 32);
+      await running(phone);
+      await holdsThem(phone);
+      final id = phone.keys.id;
+      await phone.account.signOut();
+      await holdsNone(id, phone);
+    });
+
+    test('My files, made from the account\'s key, is let go of as the device is removed: what waited to go up is stopped and the drive refused', () async {
+      final home = Directory.systemTemp.createTempSync('ghost-drive-left');
+      addTearDown(() => home.deleteSync(recursive: true));
+      final files = FilesStore.forTest(base: Uri.parse('http://127.0.0.1:9/files'), signer: KeysSigner(NetKeys.generate()), data: Directory('${home.path}/space-files'));
+      addTearDown(files.clear);
+      final (phone, _) = await made();
+      final laptop = _DriveDevice(accounts, handles, files);
+      await laptop.account.finish(await laptop.account.signInWithPassword('maya', 'correct horse battery'));
+      final drive = Drive.channelOf(Me.mineKeyOf(AccountCrypto.newWords()));
+      await files.start();
+      files.upload(drive, [(File('${home.path}/tax.pdf')..writeAsBytesSync(List.filled(4000, 7))).path]);
+      expect([for (final t in files.transfers) t.name], ['tax.pdf']);
+      final theirs = (await phone.account.devices()).firstWhere((d) => !d.here);
+      await phone.account.removeDevice(theirs.id);
+      await laptop.account.check();
+      expect(laptop.account.removedHere, isTrue);
+      expect(files.transfers, isEmpty);
+      expect(files.left(drive), isTrue);
+      expect(await files.touch(drive), isFalse);
+    });
+
+    test('the built-in wallet being made as the device is removed is not kept', () async {
+      final (phone, _) = await made();
+      final laptop = Device(accounts, handles);
+      await laptop.account.finish(await laptop.account.signInWithPassword('maya', 'correct horse battery'));
+      final had = Account.instance;
+      Account.instance = laptop.account;
+      addTearDown(() => Account.instance = had);
+      final theirs = (await phone.account.devices()).firstWhere((d) => !d.here);
+      await phone.account.removeDevice(theirs.id);
+      final w = Wallet(config: testConfig, vault: MemoryVault());
+      addTearDown(w.shut);
+      final loading = w.load();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await laptop.account.check();
+      expect(laptop.account.signedIn, isFalse);
+      await loading;
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(w.own?.address, isNull, reason: 'it could still sign');
+    });
+
+    test('and one made before is let go of', () async {
+      final (phone, _) = await made();
+      final laptop = Device(accounts, handles);
+      await laptop.account.finish(await laptop.account.signInWithPassword('maya', 'correct horse battery'));
+      final had = Account.instance;
+      Account.instance = laptop.account;
+      addTearDown(() => Account.instance = had);
+      final theirs = (await phone.account.devices()).firstWhere((d) => !d.here);
+      await phone.account.removeDevice(theirs.id);
+      final w = Wallet(config: testConfig, vault: MemoryVault());
+      addTearDown(w.shut);
+      await w.load();
+      expect(w.own, isNotNull);
+      await laptop.account.check();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(w.own, isNull);
+    });
+
+    test('removed, it keeps the account\'s name: no list under a new key is put over the account\'s own, which its devices still open', () async {
+      final (phone, _) = await made();
+      final laptop = Device(accounts, handles);
+      await laptop.account.finish(await laptop.account.signInWithPassword('maya', 'correct horse battery'));
+      expect(laptop.keys.id, phone.keys.id);
+      laptop.store.set('kept_key', 'ab' * 32);
+      phone.store.set('kept_key', 'ab' * 32);
+      await running(laptop);
+      addTearDown(() async => Me.instance.start(MemoryMeStore(), ValueNotifier(0), () => null));
+      // The account's lists, as another device kept them.
+      await Me.instance.start(phone.store, ValueNotifier(0), () => _KeptHub(phone));
+      await Me.instance.keep({'v': 1, 'inbox': {'inbox_gone': 'a chat deleted'}});
+      expect((await Me.instance.kept())?['inbox'], isNotNull);
+      // The laptop is taken off the account, and a list changes on it.
+      final theirs = (await phone.account.devices()).firstWhere((d) => !d.here);
+      await phone.account.removeDevice(theirs.id);
+      await laptop.account.check();
+      expect([laptop.account.removedHere, laptop.keys.id == phone.keys.id], [true, true], reason: 'it still has the identity');
+      await Me.instance.start(laptop.store, ValueNotifier(0), () => _KeptHub(laptop));
+      await expectLater(Me.instance.keep({'v': 1, 'inbox': {}}), throwsA(anything));
+      expect(laptop.store.choice('kept_key', ''), isEmpty);
+      // The phone, or a device signed in next, reads them.
+      await Me.instance.start(phone.store, ValueNotifier(0), () => _KeptHub(phone));
+      expect((await Me.instance.kept())?['inbox'], isNotNull, reason: 'the account can no longer open its own lists');
+    });
+
+    test('and an ordinary start after signing in again reads them anew', () async {
+      final (phone, draft) = await made();
+      await running(phone);
+      await holdsThem(phone);
+      await phone.account.signOut();
+      expect(await Net.instance.mine(), isNull);
+      // Signed in again by the words, and the app started again, as a sign-in starts it.
+      await phone.account.finish(await phone.account.signInWithWords(draft.words));
+      await Net.instance.shutdown();
+      await Net.instance.start(AppState(), carriers: [PlainCarrier('hub')]);
+      expect((await Net.instance.mine())?.key, Me.mineKeyOf(draft.words));
+      expect(await Me.instance.curlReady(), isTrue);
+    });
+  });
+
   test('signing out deletes the device\'s place on the direct network: the node key, its card, the cards held and what was told', () async {
     final (phone, _) = await made();
     phone.secrets[P2p.keyName] = 'ab' * 32;

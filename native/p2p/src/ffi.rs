@@ -778,7 +778,10 @@ mod tests {
         assert_eq!((port, from), (7, node));
         assert_eq!(items[0][0], ev::UP);
         assert_eq!(&items[0][1..], &id);
-        next(ev::WHEREABOUTS);
+        // A batch holds whatever has come by the time it is handed over, so that may be here already.
+        if !items.iter().any(|item| item.first() == Some(&ev::WHEREABOUTS)) {
+            next(ev::WHEREABOUTS);
+        }
 
         // An open to a node nothing is known of fails at once, and says which request failed.
         let mut open = vec![cmd::OPEN];

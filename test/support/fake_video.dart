@@ -61,8 +61,11 @@ class FakeVideoPlayer extends VideoPlayerPlatform {
 /// mkv video files and mp4's within the app in a player themed by glacier UI"): a 2:40 video, 16 by 9, that does what
 /// it is told at once and says so in [calls]. [fails] makes it one that can't be played.
 class FakeVideoEngine extends VideoEngine {
-  FakeVideoEngine({this.fails = false, this.still = false, this.hangs = false, this.at = const Duration(seconds: 42), this.buffered = Duration.zero, this.buffering = false, this.tracks = const VideoTracks()});
+  FakeVideoEngine({this.fails = false, this.why = 'Failed to recognize file format.', this.still = false, this.hangs = false, this.at = const Duration(seconds: 42), this.buffered = Duration.zero, this.buffering = false, this.tracks = const VideoTracks()});
   final bool fails;
+
+  /// What it says is wrong with one that can't be.
+  final String why;
 
   /// The sounds and subtitles it says it carries (Matt, 2026-11-18: switching audio and subtitles).
   final VideoTracks tracks;
@@ -85,7 +88,7 @@ class FakeVideoEngine extends VideoEngine {
     opened = path;
     calls.add('open $path');
     if (hangs) return Completer<void>().future;
-    value = fails ? const VideoNow(error: 'Failed to recognize file format.') : VideoNow(ready: true, position: at, duration: const Duration(minutes: 2, seconds: 40), aspect: 16 / 9, buffered: buffered, buffering: buffering, tracks: tracks);
+    value = fails ? VideoNow(error: why) : VideoNow(ready: true, position: at, duration: const Duration(minutes: 2, seconds: 40), aspect: 16 / 9, buffered: buffered, buffering: buffering, tracks: tracks);
   }
 
   @override

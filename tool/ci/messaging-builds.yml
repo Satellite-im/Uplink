@@ -1,0 +1,511 @@
+# Whether Uplink still builds everywhere, how big it is and how much work it does (Matt, 2026-12-11).
+#
+# Kept in the app's repository as tool/ci/messaging-builds.yml, with what it runs in tool/ci/builds/; on glyph it is
+# .github/workflows/messaging-builds.yml, and the app is under messaging/.
+#
+# WHAT IT BUILDS is what was only ever built on Matt's Mac: Uplink for Android, the Mac, the iPhone and the web; Uplink
+# Admin for the web, the Mac, Windows and Linux; and Uplink Relay for the Mac. Each is built with the release's own
+# scripts and then opened, where a person would see it open. Uplink for Windows and Linux are built, installed and opened
+# by messaging-windows.yml and messaging-linux.yml at every release, so they are not built again: their last runs on main
+# are read, and their downloads measured.
+#
+# NOTHING HERE IS SHIPPED. Nothing is signed (the Mac's are signed by nobody in particular, so a Mac will run them; the
+# phone's with Android's debug key), no secret is read, and what one job hands another goes after a day. Features whose
+# keys are in neither the repository nor a runner (Telegram, GIFs, WalletConnect, PostHog) are built switched off.
+#
+# WHEN. After each "Uplink for Windows" on main, the last of a release's builds to end, so a release never waits for a
+# runner that is busy here and the Windows and Linux downloads are there to measure. And each Monday from nothing, with no
+# cache, since a runner's tools change under code that hasn't. By hand: Run workflow. To try a change to this file or its
+# scripts: push glyph's branch ci-builds-trial, which says what it found on the branch ci-status-trial.
+#
+# WHAT MAKES IT RED: an app that doesn't build or doesn't open, and an APK over the 200 MB it is to stay under. A download
+# that grew, or a step that does more work than it did, is said (a warning, the status file the README's badge is drawn
+# from) and turns nothing red: tool/ci/builds/report.py has the amounts, and why.
+name: Uplink's builds
+
+on:
+  # "Uplink for Windows" is only ever started by hand, by someone who may write to glyph, so the commit that comes this
+  # way is glyph's own. Were it to start from a pull request, a fork's branch called main would be built here too: have
+  # the jobs look at github.event.workflow_run.head_repository first.
+  workflow_run:
+    workflows: [Uplink for Windows]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [ci-builds-trial]
+
+concurrency:
+  group: messaging-builds-${{ github.ref_name }}
+  cancel-in-progress: true
+
+# Each job says what it may do: read the repository, and the last of them write the results branch.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: messaging
+
+env:
+  # The Flutter the releases build with (pubspec.yaml's environment; messaging-windows.yml and messaging-linux.yml).
+  FLUTTER: 3.47.6
+  # The commit that was released, not whatever main has come to since.
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  # tool/release.mjs, up to where it signs and publishes.
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - name: Make the runner like the Mac it is released from
+        run: bash tool/ci/builds/like-the-mac.sh
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.26', cache: false }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable, cache: true }
+      - run: flutter pub get
+
+      # The three that take longest, kept as they were last built while what they are built from is the same: each as soon
+      # as it is there, so a build that fails further on doesn't lose it. Not on Mondays: that run is to find out whether
+      # they still build.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tdlib
+        if: github.event_name != 'schedule'
+        with:
+          path: |
+            messaging/build/tdlib/android
+            messaging/build/tdlib/.commit-android
+          key: uplink-builds-tdlib-android-${{ hashFiles('messaging/sidecar/telegram/build-tdlib.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: signal
+        if: github.event_name != 'schedule'
+        with:
+          path: |
+            messaging/android/app/src/main/jniLibs/arm64-v8a/libsignalsidecar.so
+            messaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          key: uplink-builds-signal-android-${{ hashFiles('messaging/sidecar/signal/**', 'messaging/tool/build-signalsidecar.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: p2p
+        if: github.event_name != 'schedule'
+        with:
+          path: messaging/build/p2p/android
+          key: uplink-builds-p2p-android-${{ hashFiles('messaging/native/p2p/**', 'messaging/tool/build-p2p.sh') }}
+
+      - name: Telegram's library
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        run: sh tool/build-tdlib.sh android
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'schedule' && steps.tdlib.outputs.cache-hit != 'true'
+        with:
+          path: |
+            messaging/build/tdlib/android
+            messaging/build/tdlib/.commit-android
+          key: ${{ steps.tdlib.outputs.cache-primary-key }}
+      - name: The Signal helper
+        if: steps.signal.outputs.cache-hit != 'true'
+        run: sh tool/build-signalsidecar.sh android --ship
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'schedule' && steps.signal.outputs.cache-hit != 'true'
+        with:
+          path: |
+            messaging/android/app/src/main/jniLibs/arm64-v8a/libsignalsidecar.so
+            messaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          key: ${{ steps.signal.outputs.cache-primary-key }}
+      - name: The direct network's core
+        if: steps.p2p.outputs.cache-hit != 'true'
+        run: sh tool/build-p2p.sh android
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'schedule' && steps.p2p.outputs.cache-hit != 'true'
+        with:
+          path: |
+            messaging/build/p2p/android
+          key: ${{ steps.p2p.outputs.cache-primary-key }}
+      - name: The other helpers
+        run: |
+          sh tool/build-gmsidecar.sh android
+          sh tool/build-whatsappsidecar.sh android --ship
+          for name in messenger instagram discord twitter slack; do sh tool/build-accountsidecar.sh $name android --ship; done
+          sh tool/build-matrixsidecar.sh android --ship
+      - name: Build the app
+        id: built
+        run: |
+          bash tool/ci/builds/again.sh flutter build apk --release --target-platform android-arm64
+          python3 tool/ci/builds/measure.py "$RUNNER_TEMP/android.json" --download build/app/outputs/flutter-apk/app-release.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: for-the-emulator, path: messaging/build/app/outputs/flutter-apk/app-release.apk, retention-days: 1, compression-level: 0 }
+      - name: Say what came of it
+        if: always()
+        run: python3 tool/ci/builds/record.py android --built "${{ steps.built.outcome == 'success' && 'success' || 'failure' }}" --size "$RUNNER_TEMP/android.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: record-android, path: '${{ runner.temp }}/record-*.json', retention-days: 14 }
+
+  android-open:
+    name: Android, opened
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: for-the-emulator, path: '${{ runner.temp }}/apk' }
+      - name: A phone to open it on
+        run: bash tool/ci/builds/emulator.sh
+      - name: Install it and open it
+        id: open
+        run: bash tool/ci/builds/open-android.sh "$RUNNER_TEMP/apk/app-release.apk" "$RUNNER_TEMP/android.png"
+      - name: Say what came of it
+        if: always()
+        run: python3 tool/ci/builds/record.py android --opened "${{ steps.open.outcome }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: record-android-opened
+          path: |
+            ${{ runner.temp }}/record-*.json
+            ${{ runner.temp }}/android.png
+          retention-days: 14
+
+  # tool/release-mac.mjs, up to where it signs, notarises and publishes.
+  mac:
+    name: Mac
+    # macOS 27 and Xcode 27, which the Mac it is released from has.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.26', cache: false }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - run: flutter pub get
+      - name: Noise suppression for calls
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          sh native/voicefx/deepfilter/build.sh
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: p2p
+        if: github.event_name != 'schedule'
+        with:
+          path: messaging/build/p2p/mac
+          key: uplink-builds-p2p-mac-${{ hashFiles('messaging/native/p2p/**', 'messaging/tool/build-p2p.sh') }}
+      - name: The direct network's core
+        if: steps.p2p.outputs.cache-hit != 'true'
+        run: sh tool/build-p2p.sh mac
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'schedule' && steps.p2p.outputs.cache-hit != 'true'
+        with:
+          path: |
+            messaging/build/p2p/mac
+          key: ${{ steps.p2p.outputs.cache-primary-key }}
+      - name: Build the app
+        id: built
+        run: |
+          bash tool/ci/builds/again.sh flutter build macos --release
+          node tool/ci/builds/assemble-mac.mjs
+          out=build/ci-mac
+          python3 tool/ci/builds/measure.py "$RUNNER_TEMP/mac.json" --download $out/uplink-mac.zip --folder $out/Uplink.app
+          python3 tool/ci/builds/measure.py "$RUNNER_TEMP/arm64.json" --download $out/uplink-mac-arm64.zip --folder $out/arm64/Uplink.app
+          python3 tool/ci/builds/measure.py "$RUNNER_TEMP/x64.json" --download $out/uplink-mac-x64.zip --folder $out/x64/Uplink.app
+      - name: Open it
+        id: open
+        run: bash tool/ci/builds/open-mac.sh build/ci-mac/arm64/Uplink.app "$RUNNER_TEMP/mac.png"
+      - name: Say what came of it
+        if: always()
+        run: |
+          python3 tool/ci/builds/record.py mac --built "${{ steps.built.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.open.outcome }}" \
+            --size "mac=$RUNNER_TEMP/mac.json" --size "mac-arm64=$RUNNER_TEMP/arm64.json" --size "mac-x64=$RUNNER_TEMP/x64.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: record-mac
+          path: |
+            ${{ runner.temp }}/record-*.json
+            ${{ runner.temp }}/mac.png
+          retention-days: 14
+
+  # tool/build-ios-store.sh, without the archive a signing identity makes: the phone's own build, measured, and the
+  # Simulator's, opened. A phone runs nothing unsigned, so its build can't be opened anywhere but on one of Matt's.
+  ios:
+    name: iPhone and iPad
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.26', cache: false }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - run: flutter pub get
+      - name: Build the app
+        id: built
+        run: |
+          bash tool/ci/builds/again.sh flutter build ios --release --no-codesign --dart-define=GHOST_STORE=appstore
+          rm -rf build/ci-ios && mkdir -p build/ci-ios/Payload
+          ditto build/ios/iphoneos/Runner.app build/ci-ios/Payload/Runner.app
+          ditto -c -k --keepParent build/ci-ios/Payload build/ci-ios/uplink.ipa
+          python3 tool/ci/builds/measure.py "$RUNNER_TEMP/ios.json" --download build/ci-ios/uplink.ipa --folder build/ci-ios/Payload/Runner.app
+      - name: Open it in the Simulator
+        id: open
+        run: |
+          flutter build ios --simulator --debug --no-codesign --dart-define=GHOST_STORE=appstore
+          bash tool/ci/builds/open-ios.sh build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/ios.png"
+      - name: Say what came of it
+        if: always()
+        run: python3 tool/ci/builds/record.py ios --built "${{ steps.built.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.open.outcome }}" --size "$RUNNER_TEMP/ios.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: record-ios
+          path: |
+            ${{ runner.temp }}/record-*.json
+            ${{ runner.temp }}/ios.png
+          retention-days: 14
+
+  # The web app and Uplink Admin's, each opened in a browser against a relay on the runner. What two people do with the
+  # web app is tool/web/e2e.mjs's, not this.
+  web:
+    name: Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable, cache: true }
+      # GTK's headers: apps/admin's own page test is run before its web build, and a test on Linux builds the packages'
+      # native halves for Linux (cnativeapi's asks for these).
+      - name: Packages, and a browser
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -yq pkg-config libgtk-3-dev libx11-dev libxi-dev > /dev/null
+          flutter pub get
+          (cd relay && dart pub get)
+          npm install --silent --prefix "$RUNNER_TEMP/browser" playwright@1
+          (cd "$RUNNER_TEMP/browser" && npx playwright install --with-deps chromium)
+          echo "GHOST_PLAYWRIGHT=$RUNNER_TEMP/browser/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Build the web app
+        id: web
+        run: node tool/build-web.mjs
+      - name: Open the web app
+        id: web-open
+        run: |
+          node tool/ci/builds/open-web.mjs build/web --out "$RUNNER_TEMP/visit.json" --shot "$RUNNER_TEMP/web.png"
+      - name: How much a first visit fetches
+        if: always() && steps.web.outcome == 'success'
+        run: python3 tool/ci/builds/measure.py "$RUNNER_TEMP/web.json" --bytes "$(jq .bytes "$RUNNER_TEMP/visit.json")" --folder build/web
+      - name: Build Uplink Admin
+        id: admin
+        if: always() && steps.web.conclusion != 'skipped'
+        run: |
+          (cd apps/admin && flutter pub get)
+          node tool/build-web.mjs --admin --base /app/ --hub ws://127.0.0.1:8787/hub --out build/web-admin
+      - name: Open Uplink Admin
+        id: admin-open
+        if: always() && steps.admin.outcome == 'success'
+        run: node tool/ci/builds/open-web.mjs build/web-admin --shot "$RUNNER_TEMP/web-admin.png"
+      - name: Say what came of it
+        if: always()
+        run: |
+          python3 tool/ci/builds/record.py web --built "${{ steps.web.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.web-open.outcome }}" --size "$RUNNER_TEMP/web.json"
+          python3 tool/ci/builds/record.py admin-web --built "${{ steps.admin.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.admin-open.outcome }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: record-web
+          path: |
+            ${{ runner.temp }}/record-*.json
+            ${{ runner.temp }}/web*.png
+          retention-days: 14
+
+  admin-linux:
+    name: Uplink Admin, Linux
+    # The Ubuntu Uplink's own is built on, so the library versions it asks for are the oldest it should.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - name: Build tools and libraries
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -yq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev mpv patchelf xvfb imagemagick > /dev/null
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable, cache: true }
+      - name: Build the app
+        id: built
+        working-directory: messaging/apps/admin
+        run: flutter pub get && flutter build linux --release
+      - name: Open it
+        id: open
+        run: bash tool/ci/builds/open-linux.sh "$PWD/apps/admin/build/linux/x64/release/bundle/uplink-admin" "$RUNNER_TEMP/admin-linux.png"
+      - name: Say what came of it
+        if: always()
+        run: python3 tool/ci/builds/record.py admin-linux --built "${{ steps.built.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.open.outcome }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: record-admin-linux
+          path: |
+            ${{ runner.temp }}/record-*.json
+            ${{ runner.temp }}/admin-linux.png
+          retention-days: 14
+
+  admin-windows:
+    name: Uplink Admin, Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable, cache: true }
+      - name: Build the app
+        id: built
+        working-directory: messaging/apps/admin
+        run: flutter pub get && flutter build windows --release
+      - name: Open it
+        id: open
+        shell: pwsh
+        run: ./tool/ci/builds/open-windows.ps1 "$PWD\apps\admin\build\windows\x64\runner\Release\uplink_admin.exe"
+      - name: Say what came of it
+        if: always()
+        run: python tool/ci/builds/record.py admin-windows --built "${{ steps.built.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.open.outcome }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: record-admin-windows, path: '${{ runner.temp }}/record-*.json', retention-days: 14 }
+
+  # Uplink's two smaller apps for the Mac: tool/release-admin-mac.mjs and tool/release-relay-apps.mjs, built as they are.
+  admin-relay-mac:
+    name: Uplink Admin and Uplink Relay, Mac
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable }
+      - name: Build Uplink Admin
+        id: admin
+        working-directory: messaging/apps/admin
+        run: flutter pub get && bash ../../tool/ci/builds/again.sh flutter build macos --release
+      - name: Open Uplink Admin
+        id: admin-open
+        run: bash tool/ci/builds/open-mac.sh "$(ls -d apps/admin/build/macos/Build/Products/Release/*.app)" "$RUNNER_TEMP/admin-mac.png"
+      - name: Build Uplink Relay
+        id: relay
+        if: always()
+        working-directory: messaging/apps/relay
+        run: flutter pub get && bash ../../tool/ci/builds/again.sh flutter build macos --release
+      - name: Open Uplink Relay
+        id: relay-open
+        if: always() && steps.relay.outcome == 'success'
+        run: bash tool/ci/builds/open-mac.sh "$(ls -d apps/relay/build/macos/Build/Products/Release/*.app)" "$RUNNER_TEMP/relay-mac.png"
+      - name: Say what came of it
+        if: always()
+        run: |
+          python3 tool/ci/builds/record.py admin-mac --built "${{ steps.admin.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.admin-open.outcome }}"
+          python3 tool/ci/builds/record.py relay-mac --built "${{ steps.relay.outcome == 'success' && 'success' || 'failure' }}" --opened "${{ steps.relay-open.outcome }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: record-admin-relay-mac
+          path: |
+            ${{ runner.temp }}/record-*.json
+            ${{ runner.temp }}/*-mac.png
+          retention-days: 14
+
+  # What the release's own Windows and Linux builds of this version came to, and how big what they made is.
+  released:
+    name: ${{ matrix.name }}, from the release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: windows, name: Windows, os: windows-latest }
+          - { key: linux, name: Linux, os: ubuntu-24.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - name: Fetch it and measure it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tool/ci/builds/released.sh ${{ matrix.key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'record-released-${{ matrix.key }}', path: '${{ runner.temp }}/record-*.json', retention-days: 14 }
+
+  # How much work the window does, counted twice over: a count that isn't the same both times is said and not compared.
+  speed:
+    name: Speed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { flutter-version: '${{ env.FLUTTER }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Count it
+        run: SPEED_OUT="$RUNNER_TEMP/speed-1.json" flutter test --enable-vmservice tool/ci/builds/speed_test.dart
+      - name: And again
+        run: SPEED_OUT="$RUNNER_TEMP/speed-2.json" flutter test --enable-vmservice tool/ci/builds/speed_test.dart
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: speed, path: '${{ runner.temp }}/speed-*.json', retention-days: 14, if-no-files-found: ignore }
+
+  report:
+    name: Report
+    needs: [android, android-open, mac, ios, web, admin-linux, admin-windows, admin-relay-mac, released, speed]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # To write the results branch, and nothing else.
+    permissions: { contents: write }
+    env:
+      CI_STATUS: ${{ github.ref_name == 'main' && 'ci-status' || 'ci-status-trial' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.COMMIT }}' }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: record-*, path: '${{ runner.temp }}/records', merge-multiple: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: speed, path: '${{ runner.temp }}/records', merge-multiple: true }
+      - name: Put it together, and say it
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          # The app's own commit, or nothing: where only glyph's can be told (the release isn't out yet), none is named.
+          commit=$(bash tool/ci/app-commit.sh)
+          case "$commit" in glyph:*) commit= ;; esac
+          kept="$RUNNER_TEMP/kept"
+          bash tool/ci/builds/keep.sh get "$kept/builds.json"
+          red=0
+          python3 tool/ci/builds/report.py "$RUNNER_TEMP/records" --speed "$RUNNER_TEMP"/records/speed-*.json --was "$kept" --out "$kept" --version "$version" --commit "$commit" || red=1
+          bash tool/ci/builds/keep.sh put "$kept/builds.json"
+          while IFS=$'\t' read -r check state says; do bash tool/ci/ci-status.sh Uplink "$check" "$state" "$says" "$commit"; done < "$kept/status.tsv"
+          exit $red

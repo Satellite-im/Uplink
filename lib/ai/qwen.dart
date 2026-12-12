@@ -10,8 +10,8 @@ import 'qwen_files_io.dart' if (dart.library.js_interop) 'qwen_files_web.dart' a
 /// The fetch the model's own file is brought in by, for whatever else is fetched whole and believed only by its
 /// SHA-256 (the other networks' helpers, lib/inbox/helper_store.dart): into [path]`.part`, going on from what an
 /// earlier try left. A browser has no files, and its half refuses.
-Future<void> fetchFileInto(String url, String path, {required void Function(int got, int? whole) got, required bool Function() stop}) =>
-    files.fetchInto(url, path, got: got, stop: stop);
+Future<void> fetchFileInto(String url, String path, {int? most, required void Function(int got, int? whole) got, required bool Function() stop}) =>
+    files.fetchInto(url, path, most: most, got: got, stop: stop);
 
 /// Where the device's own model stands (lib/ai/qwen.dart).
 enum QwenState {
@@ -136,7 +136,7 @@ class Qwen extends ChangeNotifier {
     _set(QwenState.downloading);
     var told = DateTime.fromMillisecondsSinceEpoch(0);
     try {
-      await files.fetchInto(url, path, stop: () => _stop, got: (got, _) {
+      await files.fetchInto(url, path, most: bytes, stop: () => _stop, got: (got, _) {
         _got = got;
         // Told at most a few times a second: the bar has no more to draw.
         final now = DateTime.now();

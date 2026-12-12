@@ -73,6 +73,7 @@ import '../files/drive.dart' show Drive;
 import '../souls/souls_send.dart' show SoulsCard;
 import '../wallet/pay_card.dart' show walletPreview;
 import 'souls.dart' show SoulsChip;
+import 'watched.dart' show Look;
 import 'window_chrome.dart' show MacChrome;
 import '../kit/semantic_colors.dart';
 import '../l10n/words.dart';
@@ -397,7 +398,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     if (!widget.archived) _shell?.archived.addListener(_archivedHeard);
     // A summary made comes into its row; who is in a voice channel comes into its.
     Summaries.instance.addListener(_summed);
-    Voice.instance.addListener(_summed);
+    // Who is in a voice channel comes into its row, and what is said in a space into the space's: only where a row here
+    // shows it (a message in a circle's space is nothing of this list's, and drew all of it again).
+    Voice.instance.people.addListener(_summed);
+    _spoken = Look(Voice.instance, _spokenNow, _summed);
     Snoozed.instance.addListener(_summed);
     // A snooze that ends is said here where the device has no notification for it (GMFB-36).
     if (!widget.archived) Snoozed.back = _snoozeBack;
@@ -465,6 +469,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
     if (mounted) setState(() {});
   }
 
+  /// What this list shows of what is said in the spaces: the newest message and the counts of each space of one's own,
+  /// and in the Circles tab of every circle's, whose row says the newest of them all.
+  late final Look _spoken;
+  List<Object?> _spokenNow() {
+    final v = Voice.instance;
+    return [
+      for (final c in [...v.channels, if (_section == circlesTab) for (final c in Circles.instance.all) ...c.channels])
+        if (c.hangout && (c.circle == null || _section == circlesTab)) ...[c.seed, v.lastMessage(c), v.unreadIn(c), v.mentionsIn(c)],
+    ];
+  }
+
   void _snoozeBack(String title) {
     if (mounted) toast(context, '$title is back from snooze');
   }
@@ -489,7 +504,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> with WidgetsB
   void dispose() {
     if (identical(ConversationsScreen.live, this)) ConversationsScreen.live = null;
     Summaries.instance.removeListener(_summed);
-    Voice.instance.removeListener(_summed);
+    Voice.instance.people.removeListener(_summed);
+    _spoken.dispose();
     Snoozed.instance.removeListener(_summed);
     if (Snoozed.back == _snoozeBack) Snoozed.back = null;
     Circles.instance.removeListener(_summed);

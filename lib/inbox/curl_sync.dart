@@ -293,19 +293,23 @@ class CurlSync {
   Future<void> share(String serviceId, Map<String, String> cookies) async {
     final app = this.app;
     if (app == null || cookies.isEmpty || StoreBuild.on) return;
-    // Signed in again: a removal still waiting is not to take this one.
-    _setGone(app, _goneOf(app)..remove(serviceId));
+    // When it was made, before the relay is tried: where the relay is away, the next [pull] knows this sign-in from
+    // the one the account still keeps, and keeps this one in its place ([_push]). A removal still waiting (signed out,
+    // then in again) takes only what was made before it, so it waits until this one is kept.
+    final at = _now();
+    app.set('curl_mine_$serviceId', '$at');
+    app.set('curl_seen_$serviceId', _hash(cookies));
     try {
       final kept = await _me().curlKept(strict: true) ?? {'v': _version};
       if (kept['v'] != _version) return;
       final entries = Map<String, Object?>.from((kept['entries'] as Map?)?.cast<String, Object?>() ?? const {});
-      final at = DateTime.now().millisecondsSinceEpoch;
       entries[serviceId] = {'cookies': cookies, 'at': at, 'from': Account.instance.profiles.deviceName};
-      app.set('curl_mine_$serviceId', '$at');
       await _me().curlKeep({...kept, 'entries': entries});
+      // Kept in the old one's place: nothing of it is left to remove. Not a sign-out made since.
+      _setGone(app, {for (final e in _goneOf(app).entries) if (e.key != serviceId || e.value > at) e.key: e.value});
       app.set('curl_applied_$serviceId', '$at');
     } catch (_) {
-      // The relay away, or the blob unreadable: not written over; the next sign-in shares it.
+      // The relay away, or the blob unreadable: not written over; the next [pull] keeps it.
     }
   }
 

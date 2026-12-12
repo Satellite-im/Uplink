@@ -64,7 +64,7 @@ void main() {
       pins: const {'mac-arm64/signal': HelperPin(file: 'signal-sidecar', version: 'v', sha256: 'aa', bytes: 400)},
       root: root,
       platform: 'mac-arm64',
-      fetch: (url, path, {required got, required stop}) async {
+      fetch: (url, path, {most, required got, required stop}) async {
         asked++;
         got(100, 400);
         gate = Completer<void>();

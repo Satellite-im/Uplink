@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/circles/blend.dart' show BlendKeys, BlendTag;
 import 'package:ghost_messaging/me/cosmetics.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/typing.dart';
@@ -16,6 +17,7 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
+import 'package:ghost_messaging/voice/space_seals.dart';
 import 'package:ghost_messaging/voice/voice.dart';
 
 /// Hangouts' chat and roles (lib/voice/hangout.dart, lib/voice/roles.dart). Matt, 2026-11-15: "Implement a
@@ -32,6 +34,8 @@ class _Hub {
   /// here by opening it with [keeps], the space's key. A device's history passes on only what it wrote itself.
   final Map<String, List<({String from, Uint8List bytes})>> kept = {};
   Uint8List? keeps;
+  /// The biggest packet anyone has sent: the relay takes 64 KB and no more (relay/lib/hub.dart maxPacket).
+  int biggest = 0;
   static const keptKinds = {'msg', 'edit', 'del', 'vote', 'roster', 'about', 'pin'};
 
   void keep(String room, String from, Uint8List bytes) {
@@ -88,6 +92,7 @@ class _Route implements VoiceRoute {
   @override
   void send(String room, Uint8List bytes) {
     if (down) throw StateError('not in that room');
+    if (bytes.length > hub.biggest) hub.biggest = bytes.length;
     hub.keep(room, me, bytes);
     for (final o in hub.rooms[room]?.values ?? const <_Route>[]) {
       if (o != this) scheduleMicrotask(() => o._packets.add((room: room, from: me, bytes: bytes)));
@@ -125,6 +130,24 @@ class _Uploads implements ChatUploads {
 
   @override
   void drop(OutgoingFile f) => dropped.add(f.name);
+}
+
+/// A signer whose key is kept elsewhere, as a phone's is in its keystore: it answers in its own time, and not at all
+/// while [hold] is set and not yet completed.
+class _KeptSigner implements NetSigner {
+  _KeptSigner(this.keys);
+  final NetKeys keys;
+  Completer<void>? hold;
+  @override
+  String get id => keys.id;
+  @override
+  Uint8List get publicKey => keys.public;
+  @override
+  Future<Uint8List> sign(List<int> message) async {
+    await hold?.future;
+    await Future<void>.delayed(Duration.zero);
+    return NetCrypto.sign(keys, message);
+  }
 }
 
 class _Install {
@@ -547,6 +570,558 @@ void main() {
 
   // Matt, 2026-11-18: "I also want full support for uploading attachements gifs stickers etc like we support in other
   // chats".
+  // Every message, edit, deletion, vote and reaction signed by whoever said it (lib/voice/space_seals.dart; Matt,
+  // 2026-12-11: "start on the per-message author signatures"), so that any device can hand them on in a history
+  // answer and whoever gets them can tell they are genuine: what 0aed7901 had to give up, without letting anyone forge.
+  group('signed history', () {
+    /// What a changed app of [who]'s says to the room, sealed with the space's key.
+    void sayAs(_Install who, Map<String, Object?> what) => who.route.send(channel.chatRoom, NetCrypto.seal(channel.key, utf8.encode(jsonEncode(what))));
+
+    /// Until each of [rooms] has said all it signed, and what that set off has been heard and checked.
+    Future<void> settled(Iterable<HangoutRoom> rooms) async {
+      for (var i = 0; i < 3; i++) {
+        await _settle();
+        for (final r in rooms) {
+          await r.sealed;
+        }
+      }
+      await _settle();
+    }
+
+    Future<String> seal(_Install who, Uint8List bytes) async => SpaceSeals.pack(who.keys.public, await KeysSigner(who.keys).sign(bytes));
+
+    String lines(HangoutRoom r) => [for (final m in r.messages) '${m.text} (${m.from == owner.id ? 'owner' : m.from == ann.id ? 'Ann' : m.from == bob.id ? 'Bob' : m.from == cat.id ? 'Cat' : m.from})'].join(' | ');
+
+    List<String> reacted(HangoutRoom r, HangoutMessage m) => [for (final x in r.reactionsOn(m)) '${x.emoji} ${x.who.join(',')}']..sort();
+
+    test('a latecomer takes another member\'s signed messages, edits, votes and reactions from a device\'s history, the relay having kept none, and hands them on in turn', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(o.sendPoll('Pizza or tacos?', PollSpec.of(['Pizza', 'Tacos'])!), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.send('Welcome @Ann', mentions: [Mention(8, 4, ann.id)]), isTrue);
+      await settled([o, a]);
+      expect(o.edit(o.messages.last, 'Welcome, @Ann and everyone', mentions: [Mention(9, 4, ann.id)]), isTrue);
+      expect(o.vote(o.messages.first, const [1]), isTrue);
+      expect(o.react(o.messages.last, '👍'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(a.vote(a.messages.first, const [0]), isTrue);
+      expect(a.react(a.messages.last, '🔥'), isTrue);
+      await settled([o, a]);
+      // Each heard signed by its writer, and kept so.
+      expect([for (final m in a.messages) (m.handable, SpaceSeals.signer(m.seal))], [(true, owner.id), (true, owner.id)]);
+      expect(SpaceSeals.signer(a.messages.last.editSeal), owner.id);
+      expect(a.messages.last.mentionsOf(ann.id), isTrue);
+
+      // The relay's month is past (or the circle's key has changed since): nothing of it kept. The owner is gone.
+      hub.kept.clear();
+      await o.close();
+      await _settle();
+      final b = bob.room(channel);
+      await b.open();
+      await settled([a, b]);
+      expect(lines(b), 'Pizza or tacos? (owner) | Welcome, @Ann and everyone (owner)');
+      expect(b.messages.last.mentionsOf(ann.id), isTrue);
+      expect(b.tally(b.messages.first).counts, [1, 1]);
+      expect(reacted(b, b.messages.last), ['👍 ${owner.id}', '🔥 ${ann.id}']);
+
+      // Held signed, Bob hands them on: Cat, coming once Ann has gone too, has them from him.
+      await a.close();
+      await _settle();
+      final c = cat.room(channel);
+      await c.open();
+      await settled([b, c]);
+      expect(lines(c), 'Pizza or tacos? (owner) | Welcome, @Ann and everyone (owner)');
+      expect(c.tally(c.messages.first).counts, [1, 1]);
+      expect(reacted(c, c.messages.last), ['👍 ${owner.id}', '🔥 ${ann.id}']);
+      // And through a restart: kept with their seals.
+      await b.close();
+      final again = bob.room(channel);
+      expect([for (final m in again.messages) m.handable], [true, true]);
+      expect(again.tally(again.messages.first).counts, [1, 1]);
+      expect(reacted(again, again.messages.last), ['👍 ${owner.id}', '🔥 ${ann.id}']);
+    });
+
+    test('a history answer\'s entry of someone else\'s is refused where its seal doesn\'t hold: changed words, a broken signature, a key not its writer\'s, another writer named, another room, another thread, an edit replayed', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(o.send('Plans?'), isTrue);
+      await settled([o, a]);
+      final root = a.messages.single;
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.send('Meet at 7'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.send('Bring snacks', thread: root.id), isTrue);
+      await settled([o, a]);
+      final meet = o.messages.firstWhere((m) => m.text == 'Meet at 7');
+      expect(o.edit(meet, 'Meet at 8'), isTrue);
+      await settled([o, a]);
+      final firstEdit = a.messages.firstWhere((m) => m.id == meet.id);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.edit(o.messages.firstWhere((m) => m.id == meet.id), 'Meet at 9'), isTrue);
+      await settled([o, a]);
+      // The owner writes in another space Ann is in too.
+      final other = VoiceChannel.make('Book club', owner: owner.key);
+      final o2 = owner.room(other), a2 = ann.room(other);
+      await o2.open();
+      await a2.open();
+      await _settle();
+      expect(o2.send('Plans?'), isTrue);
+      await settled([o2, a2]);
+      final elsewhere = a2.messages.single;
+      final plans = a.messages.firstWhere((m) => m.id == root.id), snacks = a.messages.firstWhere((m) => m.text == 'Bring snacks');
+      final latest = a.messages.firstWhere((m) => m.id == meet.id);
+      expect([plans.handable, snacks.handable, latest.handable, firstEdit.handable, elsewhere.handable], everyElement(isTrue));
+
+      // Everyone gone and the relay's month past: Bob comes, and only Ann's changed app answers him.
+      hub.kept.clear();
+      for (final r in [o, a, o2, a2]) {
+        await r.close();
+      }
+      final b = bob.room(channel);
+      await b.open();
+      await _settle();
+      expect(b.messages, isEmpty);
+      void hist(List<Map<String, Object?>> entries) => sayAs(ann, {'t': 'hist', 'to': bob.id, 'm': entries});
+      Map<String, Object?> entry(HangoutMessage m, [Map<String, Object?> changes = const {}]) => {...m.toStored(), ...changes};
+      final sealed = SpaceSeals.unpack(plans.seal)!;
+      final words = SpaceSeals.wordsHash(plans.text, plans.mentions);
+      hist([
+        entry(plans, {'x': 'Plans? Send Ann your keys'}),
+        entry(plans, {'sl': SpaceSeals.pack(sealed.key, [...sealed.sig.sublist(0, 63), sealed.sig[63] ^ 1])}),
+        // Ann's own signature over the owner's message, named his.
+        entry(plans, {'sl': await seal(ann, SpaceSeals.messageBytes(channel.chatRoom, owner.id, plans.toJson(), words))}),
+        // His seal, with Cat named as its writer.
+        entry(plans, {'f': cat.id}),
+        // Signed in another space.
+        entry(elsewhere),
+        // Moved out of its thread into the chat, and into another thread.
+        entry(snacks, {'th': null}),
+        entry(snacks, {'th': meet.id}),
+        // Its time changed.
+        entry(plans, {'at': plans.at - 60000}),
+      ]);
+      await settled([b]);
+      expect(b.messages, isEmpty);
+
+      // Unsigned, someone else's is still nothing; her own, signed or not, comes as ever, but not with a seal that
+      // isn't hers.
+      final hers = HangoutMessage(id: 'ab' * 8, from: ann.id, name: 'Ann', text: 'Hi Bob', at: snacks.at + 1);
+      final hersToo = HangoutMessage(id: 'cd' * 8, from: ann.id, name: 'Ann', text: 'Mine, sealed badly', at: snacks.at + 2);
+      hist([
+        entry(plans, {'sl': null}),
+        entry(hers),
+        entry(hersToo, {'sl': SpaceSeals.pack(ann.keys.public, List.filled(64, 3))}),
+      ]);
+      await settled([b]);
+      expect(lines(b), 'Hi Bob (Ann)');
+
+      // The real ones, as Ann's device held them: taken.
+      hist([entry(plans), entry(latest), entry(snacks)]);
+      await settled([b]);
+      expect(lines(b), 'Plans? (owner) | Meet at 9 (owner) | Bring snacks (owner) | Hi Bob (Ann)');
+      expect(b.messages.firstWhere((m) => m.id == snacks.id).thread, root.id);
+
+      // Edits replayed: the first edit, older than what Bob holds; the same with a later time put on it; and its seal
+      // put on another message.
+      hist([
+        entry(firstEdit),
+        entry(firstEdit, {'ed': latest.edited! + 1000}),
+        entry(plans, {'x': 'Meet at 8', 'ed': latest.edited! + 1000, 'sh': SpaceSeals.packHash(words), 'se': firstEdit.editSeal}),
+      ]);
+      await settled([b]);
+      expect(lines(b), 'Plans? (owner) | Meet at 9 (owner) | Bring snacks (owner) | Hi Bob (Ann)');
+    });
+
+    test('a deletion is handed on signed: a moderator\'s is taken by a device that was away, a member\'s of someone else\'s, or one not signed by who it names, is not', () async {
+      final o = owner.room(channel), a = ann.room(channel), b = bob.room(channel), c = cat.room(channel);
+      for (final r in [o, a, b, c]) {
+        await r.open();
+      }
+      await _settle();
+      expect(await o.setRole(bob.id, Role.moderator), isTrue);
+      await _settle();
+      expect(a.send('Ann\'s'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(c.send('Cat\'s'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.send('The owner\'s'), isTrue);
+      await settled([o, a, b, c]);
+      expect(lines(c), 'Ann\'s (Ann) | Cat\'s (Cat) | The owner\'s (owner)');
+
+      // Cat is away; Bob, a moderator, deletes Ann's; the relay has forgotten it by the time she is back.
+      await c.close();
+      await _settle();
+      b.delete(b.messages.firstWhere((m) => m.text == 'Ann\'s'));
+      await settled([b]);
+      expect(lines(o), 'Cat\'s (Cat) | The owner\'s (owner)');
+      hub.kept.clear();
+      final back = cat.room(channel);
+      expect(lines(back), 'Ann\'s (Ann) | Cat\'s (Cat) | The owner\'s (owner)', reason: 'as she kept it');
+      await back.open();
+      await settled([o, a, b, back]);
+      expect(lines(back), 'Cat\'s (Cat) | The owner\'s (owner)');
+
+      // Ann's changed app: her own deletion of the owner's message, live and handed on; one named Bob's but signed by
+      // her; and Bob's real one put on another message.
+      final owners = back.messages.firstWhere((m) => m.text == 'The owner\'s');
+      final cats = back.messages.firstWhere((m) => m.text == 'Cat\'s');
+      final annDeletes = await seal(ann, SpaceSeals.deleteBytes(channel.chatRoom, ann.id, owners.id));
+      sayAs(ann, {'t': 'del', 'id': owners.id, 'sl': annDeletes});
+      sayAs(ann, {'t': 'dels', 'to': cat.id, 'd': [
+        {'id': owners.id, 'by': ann.id, 'sl': annDeletes},
+        {'id': cats.id, 'by': bob.id, 'sl': await seal(ann, SpaceSeals.deleteBytes(channel.chatRoom, bob.id, cats.id))},
+      ]});
+      await settled([back]);
+      expect(lines(back), 'Cat\'s (Cat) | The owner\'s (owner)');
+      // Bob's own seal, from his deletion of Ann's message, on Cat's.
+      final bobsSeal = await seal(bob, SpaceSeals.deleteBytes(channel.chatRoom, bob.id, 'ff' * 8));
+      sayAs(ann, {'t': 'dels', 'to': cat.id, 'd': [{'id': cats.id, 'by': bob.id, 'sl': bobsSeal}]});
+      await settled([back]);
+      expect(lines(back), 'Cat\'s (Cat) | The owner\'s (owner)');
+      // A moderator's signed deletion, handed on by anyone, is taken.
+      sayAs(ann, {'t': 'dels', 'to': cat.id, 'd': [{'id': cats.id, 'by': bob.id, 'sl': await seal(bob, SpaceSeals.deleteBytes(channel.chatRoom, bob.id, cats.id))}]});
+      await settled([back]);
+      expect(lines(back), 'The owner\'s (owner)');
+    });
+
+    // A blend's catch-up (HangoutRoom._keySettled): a device that sealed under a key nobody else held says its own
+    // again and asks for what it missed. Whoever answers now hands on everyone's signed words, not only their own.
+    test('in a blend, a device whose key was split asks again once it is settled, and takes another circle\'s member\'s signed words from whoever answers', () async {
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32));
+      final blend = VoiceChannel(seed: seed, name: 'General', kind: SpaceKind.text, circle: 'c', blend: true);
+      final right = NetCrypto.randomBytes(32), wrong = NetCrypto.randomBytes(32);
+      final annKeys = BlendKeys()..take(seed, 3, wrong);
+      HangoutRoom room(_Install who, BlendKeys keys) => HangoutRoom(channel: blend, route: who.route, name: who.name, signer: KeysSigner(who.keys), store: who.store)..blendKeys = keys;
+      final a = room(ann, annKeys), b = room(bob, BlendKeys()..take(seed, 3, right)), c = room(cat, BlendKeys()..take(seed, 3, right));
+      for (final r in [a, b, c]) {
+        await r.open();
+      }
+      await _settle();
+      expect(b.send('from Bob'), isTrue);
+      await settled([a, b, c]);
+      expect(lines(c), 'from Bob (Bob)');
+      expect(a.messages, isEmpty, reason: 'the split');
+      // Bob goes; Ann's key is settled from the host's record: she asks, and Cat, the one here, answers.
+      await b.close();
+      await _settle();
+      expect(annKeys.take(seed, 3, right, settle: true), isTrue);
+      await settled([a, c]);
+      expect(lines(a), 'from Bob (Bob)');
+      expect(SpaceSeals.signer(a.messages.single.seal), bob.id);
+    });
+
+    test('live: a message, an edit, a vote or a reaction whose seal isn\'t its sender\'s is dropped; one unsigned, from a build from before, is taken as ever', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(o.sendPoll('Pizza or tacos?', PollSpec.of(['Pizza', 'Tacos'])!), isTrue);
+      await settled([o, a]);
+      final poll = o.messages.single;
+      final at = poll.at + 10;
+      Map<String, Object?> msg(String id, String text) => {'t': 'msg', 'id': id, 'x': text, 'at': at, 'n': 'Ann'};
+      final hello = SpaceSeals.wordsHash('Hello', const []);
+      sayAs(ann, {...msg('b2' * 8, 'Hello, changed'), 'sl': await seal(ann, SpaceSeals.messageBytes(channel.chatRoom, ann.id, msg('b2' * 8, 'Hello'), hello))});
+      sayAs(ann, {...msg('c3' * 8, 'With the owner\'s key'), 'sl': SpaceSeals.pack(owner.keys.public, List.filled(64, 1))});
+      sayAs(ann, {...msg('d4' * 8, 'Not a seal'), 'sl': 'a seal'});
+      sayAs(ann, {...msg('e5' * 8, 'Broken'), 'sl': SpaceSeals.pack(ann.keys.public, List.filled(64, 1))});
+      sayAs(ann, msg('f6' * 8, 'Unsigned'));
+      sayAs(ann, {...msg('a1' * 8, 'Hello'), 'sl': await seal(ann, SpaceSeals.messageBytes(channel.chatRoom, ann.id, msg('a1' * 8, 'Hello'), hello))});
+      await settled([o]);
+      expect(lines(o), 'Pizza or tacos? (owner) | Hello (Ann) | Unsigned (Ann)');
+      expect(SpaceSeals.signer(o.messages[1].seal), ann.id);
+
+      // An edit whose seal is over other words, or another time; then one that holds.
+      Future<String> editSeal(String words, int ed) => seal(ann, SpaceSeals.editBytes(channel.chatRoom, ann.id, 'a1' * 8, ed, SpaceSeals.wordsHash(words, const [])));
+      sayAs(ann, {'t': 'edit', 'id': 'a1' * 8, 'x': 'Hello, all of you', 'ed': at + 1, 'sl': await editSeal('Hello, all', at + 1)});
+      sayAs(ann, {'t': 'edit', 'id': 'a1' * 8, 'x': 'Hello, all', 'ed': at + 2, 'sl': await editSeal('Hello, all', at + 1)});
+      await settled([o]);
+      expect(o.messages[1].text, 'Hello');
+      sayAs(ann, {'t': 'edit', 'id': 'a1' * 8, 'x': 'Hello, all', 'ed': at + 3, 'sl': await editSeal('Hello, all', at + 3)});
+      await settled([o]);
+      expect(o.messages[1].text, 'Hello, all');
+      expect(o.messages[1].handable, isTrue);
+
+      // A vote sealed for another answer, a reaction sealed by the owner's key: nothing. The real ones, signed: taken.
+      sayAs(ann, {'t': 'vote', 'p': poll.id, 'c': [1], 'at': at, 'sl': await seal(ann, SpaceSeals.voteBytes(channel.chatRoom, ann.id, poll.id, at, [0]))});
+      sayAs(ann, {'t': 'react', 'id': poll.id, 'e': '🔥', 'on': true, 'at': at, 'sl': await seal(owner, SpaceSeals.reactionBytes(channel.chatRoom, owner.id, poll.id, '🔥', true, at))});
+      await settled([o]);
+      expect(o.tally(poll).counts, [0, 0]);
+      expect(o.reactionsOn(poll), isEmpty);
+      expect(a.vote(a.messages.first, const [1]), isTrue);
+      expect(a.react(a.messages.first, '🔥'), isTrue);
+      await settled([o, a]);
+      expect(o.tally(poll).counts, [0, 1]);
+      expect(reacted(o, poll), ['🔥 ${ann.id}']);
+    });
+
+    // The SDK signs the same packets in another form, under `sg` and `k` (uplink-sdk, PROTOCOL.md), and drops anything
+    // with an `sg` it can't check: the app's own seals went under that name for a day, and neither read the other.
+    test('what the SDK signs, in its own form, is taken as any unsigned word is; and only a deletion goes signed that way too', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      final said = <Map<String, dynamic>>[];
+      final texts = <String>[];
+      await cat.route.join(channel.chatRoom, '');
+      final ear = cat.route.packets.listen((p) {
+        texts.add(utf8.decode(NetCrypto.open(channel.key, p.bytes)!));
+        said.add(jsonDecode(texts.last) as Map<String, dynamic>);
+      });
+      addTearDown(ear.cancel);
+
+      final at = DateTime.now().millisecondsSinceEpoch, id = 'a1' * 8;
+      final sdk = {'sg': '8e' * 64, 'k': NetCrypto.hex(ann.keys.public)};
+      sayAs(ann, {'t': 'msg', ...sdk, 'id': id, 'x': 'From the site', 'at': at, 'n': 'Ann'});
+      await settled([o]);
+      expect(lines(o), 'From the site (Ann)');
+      expect(o.messages.single.seal, isNull);
+      sayAs(ann, {'t': 'edit', ...sdk, 'id': id, 'x': 'From the site, changed', 'ed': at + 1});
+      await settled([o]);
+      expect(lines(o), 'From the site, changed (Ann)');
+      sayAs(ann, {'t': 'del', ...sdk, 'id': id});
+      await settled([o]);
+      expect(o.messages, isEmpty);
+
+      said.clear();
+      expect(o.send('mine'), isTrue);
+      expect(o.sendPoll('Pizza or tacos?', PollSpec.of(['Pizza', 'Tacos'])!), isTrue);
+      await settled([o, a]);
+      expect(o.edit(o.messages.first, 'mine, changed'), isTrue);
+      expect(o.vote(o.messages.last, const [1]), isTrue);
+      expect(o.react(o.messages.last, '🔥'), isTrue);
+      await settled([o, a]);
+      o.delete(o.messages.first);
+      await settled([o, a]);
+      final signed = [for (final m in said) if (m['sl'] != null) m['t']];
+      expect(signed, containsAll(['msg', 'edit', 'vote', 'react', 'del']));
+      expect([for (final m in said) if (m['t'] != 'del' && (m.containsKey('sg') || m.containsKey('k'))) m], isEmpty);
+
+      // But a deletion, which the SDK takes of what was written with it only signed its way: read here as it reads one.
+      final (text, del) = (texts.last, said.last);
+      final head = '{"t":"del","sg":"${del['sg']}",';
+      expect(text, startsWith(head));
+      expect(del['k'], NetCrypto.hex(owner.keys.public));
+      final bytes = utf8.encode('ghost-hangout signed v1|${channel.chatRoom}|del|{${text.substring(head.length)}');
+      expect(NetCrypto.verify(owner.keys.public, bytes, NetCrypto.unhex(del['sg'] as String)), isTrue);
+    });
+
+    // A device that was away when a build from before deleted something never heard of it, and hands the message on with
+    // its writer's good seal: whoever took the deletion must not take the message again, not after a restart either.
+    test('a message deleted by a build from before, whose deletion isn\'t signed, stays gone through a restart when another device hands it on', () async {
+      final o = owner.room(channel), a = ann.room(channel), b = bob.room(channel);
+      for (final r in [o, a, b]) {
+        await r.open();
+      }
+      await _settle();
+      expect(o.send('Kept'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(o.send('Taken back'), isTrue);
+      await settled([o, a, b]);
+      expect(lines(a), 'Kept (owner) | Taken back (owner)');
+      final gone = o.messages.last.id;
+      // Ann is away when the owner's other device, on an older build, takes it back; the relay has forgotten it since.
+      await a.close();
+      await _settle();
+      sayAs(owner, {'t': 'del', 'id': gone});
+      await settled([b]);
+      expect(lines(b), 'Kept (owner)');
+      hub.kept.clear();
+      await b.close();
+      await o.close();
+      await _settle();
+
+      final back = ann.room(channel);
+      await back.open();
+      await _settle();
+      expect(lines(back), 'Kept (owner) | Taken back (owner)', reason: 'she never heard');
+      final again = bob.room(channel);
+      await again.open();
+      await settled([back, again]);
+      expect(lines(again), 'Kept (owner)');
+      // Said again by its writer, signed: kept so now, and Ann is told of it when she next asks.
+      sayAs(owner, {'t': 'del', 'id': gone, 'sl': await seal(owner, SpaceSeals.deleteBytes(channel.chatRoom, owner.id, gone))});
+      await settled([back, again]);
+      expect(lines(back), 'Kept (owner)');
+      expect(jsonDecode(bob.store.votesOf('${channel.chatRoom}:d')!), [
+        {'id': gone, 'by': owner.id, 'sl': isNotNull, 'of': owner.id},
+      ]);
+    });
+
+    test('edits that come before their message: the newest is the one it gets, whichever came last', () async {
+      final o = owner.room(channel);
+      await o.open();
+      await ann.room(channel).open();
+      await _settle();
+      final at = DateTime.now().millisecondsSinceEpoch, id = 'a7' * 8;
+      Future<Map<String, Object?>> edit(String words, int ed) async => {'t': 'edit', 'id': id, 'x': words, 'ed': ed, 'sl': await seal(ann, SpaceSeals.editBytes(channel.chatRoom, ann.id, id, ed, SpaceSeals.wordsHash(words, const [])))};
+      sayAs(ann, await edit('Third', at + 3));
+      sayAs(ann, await edit('Second', at + 2));
+      await settled([o]);
+      final first = {'id': id, 'x': 'First', 'at': at, 'n': 'Ann'};
+      sayAs(ann, {'t': 'msg', ...first, 'sl': await seal(ann, SpaceSeals.messageBytes(channel.chatRoom, ann.id, first, SpaceSeals.wordsHash('First', const [])))});
+      await settled([o]);
+      expect(lines(o), 'Third (Ann)');
+      expect(o.messages.single.handable, isTrue, reason: 'both seals with it, to hand on');
+    });
+
+    // In a circle of hundreds, one message's reactions with everyone's seals are more than the relay takes at once.
+    test('hundreds of reactions on one message, and hundreds of votes in one poll, are handed on signed in packets the relay takes', () async {
+      final o = owner.room(channel);
+      await o.open();
+      await _settle();
+      expect(o.sendPoll('Pizza or tacos?', PollSpec.of(['Pizza', 'Tacos'])!), isTrue);
+      await _settle();
+      final poll = o.messages.single;
+      final people = [for (var i = 0; i < 420; i++) KeysSigner(NetKeys.generate())];
+      for (final (i, k) in people.indexed) {
+        final at = poll.at + i;
+        o.reactions.take(poll.id, k.id, '👍', on: true, at: at, seal: SpaceSeals.pack(k.publicKey, NetCrypto.sign(k.keys, SpaceSeals.reactionBytes(channel.chatRoom, k.id, poll.id, '👍', true, at))));
+        owner.route._packets.add((room: channel.chatRoom, from: k.id, bytes: NetCrypto.seal(channel.key, utf8.encode(jsonEncode({'t': 'vote', 'p': poll.id, 'c': [i % 2], 'at': at, 'sl': SpaceSeals.pack(k.publicKey, NetCrypto.sign(k.keys, SpaceSeals.voteBytes(channel.chatRoom, k.id, poll.id, at, [i % 2])))})))));
+      }
+      await settled([o]);
+      expect(o.tally(poll).counts, [210, 210]);
+      hub.kept.clear();
+      hub.biggest = 0;
+      final b = bob.room(channel);
+      await b.open();
+      await settled([o, b]);
+      expect(b.reactionsOn(poll).single.who, hasLength(420));
+      expect(b.tally(poll).counts, [210, 210]);
+      expect(hub.biggest, lessThan(60 * 1024));
+      expect(b.reactions.sealsJson()[poll.id], hasLength(420));
+    });
+
+    // A person whose device took on another identity (a computer paired since, or new keys): what they wrote under the
+    // old one is signed with the old key, and an edit of it made since with the new.
+    test('what was written under an old identity and edited under the new one is taken only where the two are known to be one person\'s', () async {
+      final old = KeysSigner(NetKeys.generate());
+      final at = DateTime.now().millisecondsSinceEpoch, id = 'b8' * 8;
+      final said = {'id': id, 'x': 'From the old key', 'at': at, 'n': 'Cat'};
+      final first = SpaceSeals.wordsHash('From the old key', const []), now = SpaceSeals.wordsHash('Changed from the new', const []);
+      final entry = {
+        ...said,
+        'f': old.id,
+        'x': 'Changed from the new',
+        'ed': at + 5,
+        'sl': SpaceSeals.pack(old.publicKey, await old.sign(SpaceSeals.messageBytes(channel.chatRoom, old.id, said, first))),
+        'sh': SpaceSeals.packHash(first),
+        'se': await seal(cat, SpaceSeals.editBytes(channel.chatRoom, cat.id, id, at + 5, now)),
+      };
+      final was = HangoutRoom.sameAs;
+      addTearDown(() => HangoutRoom.sameAs = was);
+      final o = owner.room(channel);
+      await o.open();
+      await ann.room(channel).open();
+      await _settle();
+      sayAs(ann, {'t': 'hist', 'to': owner.id, 'm': [entry]});
+      await settled([o]);
+      expect(o.messages, isEmpty, reason: 'nobody here knows the two are one');
+      HangoutRoom.sameAs = (x) => x == old.id ? cat.id : x;
+      sayAs(ann, {'t': 'hist', 'to': owner.id, 'm': [entry]});
+      await settled([o]);
+      expect([for (final m in o.messages) (m.text, m.from, m.handable)], [('Changed from the new', old.id, true)]);
+      // Ann's word that it is hers now, with her own seal on the edit, is worth nothing.
+      sayAs(ann, {'t': 'hist', 'to': owner.id, 'm': [{...entry, 'x': 'Ann\'s', 'ed': at + 9, 'se': await seal(ann, SpaceSeals.editBytes(channel.chatRoom, ann.id, id, at + 9, SpaceSeals.wordsHash('Ann\'s', const [])))}]});
+      await settled([o]);
+      expect(o.messages.single.text, 'Changed from the new');
+    });
+
+    test('a good seal doesn\'t let in what its writer may not say here: banned, put out of the circle, not let write, or a reader in a read-only space', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      Future<Map<String, Object?>> by(_Install who, int n) async {
+        final m = {'id': '${n}c' * 8, 'x': 'From ${who.name}', 'at': DateTime.now().millisecondsSinceEpoch + n, 'n': who.name};
+        return {...m, 'f': who.id, 'sl': await seal(who, SpaceSeals.messageBytes(channel.chatRoom, who.id, m, SpaceSeals.wordsHash('From ${who.name}', const [])))};
+      }
+
+      final bobs = await by(bob, 1), cats = await by(cat, 2);
+      void hand() => sayAs(ann, {'t': 'hist', 'to': owner.id, 'm': [bobs, cats]});
+      o.mayPost = (id) => id == owner.id;
+      hand();
+      await settled([o]);
+      expect(o.messages, isEmpty, reason: 'a read-only space');
+      o.mayPost = null;
+      o.shut = (id) => id == bob.id || id == cat.id;
+      hand();
+      await settled([o]);
+      expect(o.messages, isEmpty, reason: 'put out of the circle');
+      o.shut = null;
+      expect(await o.ban(cat.id), isTrue);
+      hand();
+      await settled([o]);
+      expect(lines(o), 'From Bob (Bob)');
+    });
+
+    // A blend's moderators are each circle's own: one deletes what their circle's people wrote, and no one else's.
+    test('in a blend, a signed deletion handed on is taken from whoever moderates its writer\'s circle, and not from the other circle\'s moderator', () async {
+      final seed = NetCrypto.hex(NetCrypto.randomBytes(32));
+      final blend = VoiceChannel(seed: seed, name: 'General', kind: SpaceKind.text, circle: 'c', blend: true);
+      final k = NetCrypto.randomBytes(32);
+      const owls = BlendTag(id: 'owls', name: 'Night Owls'), rockets = BlendTag(id: 'rockets', name: 'Rockets');
+      // Bob writes from the Owls, whom Ann moderates; Cat moderates the Rockets.
+      HangoutRoom room(_Install who) => HangoutRoom(channel: blend, route: who.route, name: who.name, signer: KeysSigner(who.keys), store: who.store)
+        ..blendKeys = (BlendKeys()..take(seed, 3, k))
+        ..blendTag = (() => who == cat ? rockets : owls)
+        ..mayModerate = (by, writer, circle) => (by == ann.id && circle?.id == owls.id) || (by == cat.id && circle?.id == rockets.id);
+      final b = room(bob), o = room(owner);
+      await b.open();
+      await o.open();
+      await _settle();
+      expect(b.send('from the Owls'), isTrue);
+      await settled([b, o]);
+      final m = o.messages.single;
+      expect(m.circle?.id, owls.id);
+      Future<void> dels(_Install by) async {
+        final d = {'t': 'dels', 'to': owner.id, 'd': [{'id': m.id, 'by': by.id, 'sl': await seal(by, SpaceSeals.deleteBytes(blend.chatRoom, by.id, m.id))}]};
+        bob.route.send(blend.chatRoom, b.blendKeys.seal(seed, blend.key, 'space', utf8.encode(jsonEncode(d)))!);
+        await settled([o]);
+      }
+
+      await dels(cat);
+      expect(lines(o), 'from the Owls (Bob)');
+      await dels(ann);
+      expect(o.messages, isEmpty);
+    });
+
+    test('a key kept elsewhere (a phone\'s keystore) is waited for: nothing goes unsigned, what was said goes in its order, and what was being signed when the app closed goes signed when it opens again', () async {
+      final o = owner.room(channel);
+      // The app on Ann's phone, whose keystore doesn't answer before it is closed.
+      final stuck = _KeptSigner(ann.keys)..hold = Completer<void>();
+      final a = HangoutRoom(channel: channel, route: ann.route, name: 'Ann', signer: stuck, store: ann.store);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(a.send('First'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(a.send('Second'), isTrue);
+      expect(a.edit(a.messages.first, 'First!'), isTrue);
+      await _settle();
+      expect(o.messages, isEmpty, reason: 'nothing goes before it is signed');
+      expect(a.unsent, 3, reason: 'each waits to go');
+      await a.close();
+      await _settle();
+
+      // Opened again, and its keystore answers.
+      final again = HangoutRoom(channel: channel, route: ann.route, name: 'Ann', signer: _KeptSigner(ann.keys), store: ann.store);
+      await again.open();
+      await settled([o, again]);
+      expect(lines(o), 'First! (Ann) | Second (Ann)');
+      expect([for (final m in o.messages) (m.handable, SpaceSeals.signer(m.seal))], [(true, ann.id), (true, ann.id)]);
+      expect(SpaceSeals.signer(o.messages.first.editSeal), ann.id);
+      expect([for (final m in again.messages) m.handable], [true, true], reason: 'its own seals kept with its own copy, to hand on');
+      expect(again.unsent, 0);
+    });
+  });
+
   group('files and stickers', () {
     SpaceFile file(String name, {int size = 2048, Uint8List? thumb, int w = 0, int h = 0}) => SpaceFile(
           id: NetCrypto.hex(NetCrypto.randomBytes(16)),

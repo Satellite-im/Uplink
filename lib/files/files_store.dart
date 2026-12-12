@@ -446,10 +446,96 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     }
   }
 
+  // The drives of accounts this device left during this run, by seed ([leaveDrives]).
+  final Set<String> _left = {};
+  int _leaving = 0;
+
+  /// Whether [c] is the drive of an account this device left (removed from another device, or signed out) since the
+  /// app started: whoever still holds the channel, a page left open or an upload, gets nothing more of it. A drive is
+  /// its seed, so nothing can be taken back from a channel already handed out; it is refused where it is used. An
+  /// account signed in to here again holds its drive again ([_keepDrive]).
+  bool left(VoiceChannel c) => _left.contains(c.seed);
+
+  /// This device is out of its account (Account._forgetHere: removed from another device, or signed out): the
+  /// account's drive is let go of at once. What was going up to it or coming down from it stops, and is taken off the
+  /// queue kept on disk, which holds the drive's seed and would go on signing as the drive after a restart; its list is
+  /// no longer read or listened for; and for the rest of this run nothing is asked of the relay as that drive, by a
+  /// page left open on it either ([left]). A blob half sent is left for the relay to sweep: asking for it to be
+  /// deleted would be one more thing done as the account. The files brought down stay unless the device is wiped
+  /// ([wipe]). (The audit of 2026-12-12: none of this was done, so a device taken off went on listing My files and
+  /// sending what waited.)
+  Future<void> leaveDrives() async {
+    _leaving++;
+    final drives = {
+      for (final s in _spaces.values) if (Drive.isDrive(s.channel)) s.channel.seed,
+      for (final t in transfers) if (Drive.isDrive(t.space)) t.space.seed,
+    };
+    for (final seed in drives) {
+      _left.add(seed);
+    }
+    final stopped = [for (final t in transfers) if (drives.contains(t.space.seed)) t];
+    for (final t in stopped) {
+      t._cancel = true;
+      transfers.remove(t);
+      if (t.up) {
+        final waiting = t._chatDone;
+        if (waiting != null && !waiting.isCompleted) {
+          waiting.future.ignore();
+          waiting.completeError(FilesError(-1, 'Stopped.'));
+        }
+      } else {
+        final done = t._done;
+        if (done != null && !done.isCompleted) {
+          done.future.ignore();
+          done.completeError(FilesError(-1, 'Stopped.'));
+        }
+        _downloads.remove(t.file?.id);
+      }
+    }
+    final gone = <FilesSpace>[];
+    for (final seed in drives) {
+      final s = _spaces.remove(seed);
+      if (s == null) continue;
+      s._dispose();
+      gone.add(s);
+      _apis.remove(FileSeal.filesRoom(seed))?.closeIdle();
+    }
+    _driveKept = false;
+    _driveTried = DateTime.fromMillisecondsSinceEpoch(0);
+    notifyListeners();
+    // The queue on disk: as it is now where it was read this run, and otherwise with every drive's uploads taken out
+    // (no account is signed in, so none of them is anyone's here).
+    if (_started) {
+      if (stopped.isNotEmpty) await _saveQueue();
+    } else if (!browser) {
+      try {
+        final f = File('${_data().path}/queue.json');
+        if (f.existsSync()) {
+          final was = jsonDecode(await f.readAsString()) as List;
+          final kept = [
+            for (final j in was)
+              if (Transfer._fromJson(j) case final t? when !Drive.isDrive(t.space)) j,
+          ];
+          if (kept.length != was.length) {
+            for (final j in was) {
+              final t = Transfer._fromJson(j);
+              if (t != null && Drive.isDrive(t.space)) _left.add(t.space.seed);
+            }
+            final tmp = File('${f.path}.tmp');
+            await tmp.writeAsString(jsonEncode(kept));
+            await tmp.rename(f.path);
+          }
+        }
+      } catch (_) {}
+    }
+    await Future.wait([for (final s in gone) s._settled]);
+  }
+
   /// Picks up what was going up when the app last closed.
   Future<void> start() async {
     if (_started) return;
     _started = true;
+    final leaving = _leaving;
     try {
       // A browser keeps no queue: what it was sending stopped with the tab.
       final f = browser ? null : File('${_data().path}/queue.json');
@@ -460,6 +546,9 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
         }
       }
     } catch (_) {}
+    // Out of the account while the queue was being read ([leaveDrives] found none of it here yet): what waited for its
+    // drive is not picked up.
+    if (leaving != _leaving) await leaveDrives();
     if (transfers.isNotEmpty) {
       notifyListeners();
       _pump();
@@ -499,7 +588,10 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
     if (_driveKept || DateTime.now().difference(_driveTried) < const Duration(minutes: 10)) return;
     _driveTried = DateTime.now();
     unawaited(() async {
+      final leaving = _leaving;
       final c = await Drive.mine();
+      // An account signed in to here holds its drive, whatever was left before (not one left while this was read).
+      if (c != null && leaving == _leaving) _left.remove(c.seed);
       if (c == null || await touch(c)) _driveKept = true;
     }());
   }
@@ -533,6 +625,8 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
   /// The relay's files API for [c]: one kept per space, made again when the relay or the signing key changes. Null
   /// with no relay or key yet.
   FilesApi? _api(VoiceChannel c) {
+    // The drive of an account this device left: nothing more is asked of the relay as it.
+    if (left(c)) return null;
     final base = _base();
     final signer = _signerOf(c);
     if (base == null || signer == null) return null;
@@ -896,6 +990,8 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
   /// Adds files at [paths] (on this device) to [c], in [folder]. [owned] marks copies the app made (a phone's picks),
   /// which go once they are up.
   void upload(VoiceChannel c, List<String> paths, {String? folder, bool owned = false, bool synced = false}) {
+    // The drive of an account this device left: nothing is queued for it, on disk either.
+    if (left(c)) return;
     if (!synced) Analytics.instance.capture(UsageEvent.fileShared, {'chat': 'files', 'count': paths.length});
     for (final p in paths) {
       final f = File(p);
@@ -1171,6 +1267,8 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
       await api.done(t.blob!);
       final videoThumb = _videoThumbs.remove(t);
       if (videoThumb != null) t.thumb = (await videoThumb)?.png ?? t.thumb;
+      // Stopped meanwhile (a video's frame can take a while): it goes in no list.
+      if (t._cancel) return;
       final me = _signerOf(c)!.id;
       final f = SpaceFile(
         id: t.blob!,
@@ -1231,6 +1329,8 @@ class FilesStore extends ChangeNotifier implements ChatUploads {
       t._fail(e.message.isEmpty ? 'The file couldn\'t be read.' : e.message);
       await _settle(t);
     } catch (e) {
+      // Stopped, its connections closed under it ([leaveDrives]): nothing to say, and the uploads behind it go on.
+      if (t._cancel) return;
       // A browser's file that can't be read any more (moved, deleted or changed since it was picked: NotReadableError).
       if (src == null) rethrow;
       t._fail('The file couldn\'t be read. Add it again.');

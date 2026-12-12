@@ -361,14 +361,15 @@ enum Act {
 }
 
 /// What a test starts a node with beside its config: a link helper inside the test's own process (its map, with the
-/// port its address discovery listens on, and leave to trust its self-signed certificate), smaller limits, and the
-/// network the node is on. There is no such thing outside the tests.
+/// port its address discovery listens on, and leave to trust its self-signed certificate), smaller limits, the
+/// network the node is on, and the one IPv4 address it sends from. There is no such thing outside the tests.
 #[cfg(test)]
 #[derive(Clone, Default)]
 pub(crate) struct TestSetup {
     pub helper: Option<iroh::RelayMap>,
     pub limits: Option<Limits>,
     pub network: Option<Vec<u8>>,
+    pub from: Option<Ipv4Addr>,
 }
 #[cfg(not(test))]
 pub(crate) type TestSetup = std::convert::Infallible;
@@ -1536,9 +1537,9 @@ impl Run {
             return Err("Only through link helpers was chosen, and there is no link helper.".into());
         }
         #[cfg(test)]
-        let (test_helper, limits, test_network) = match setup {
-            Some(s) => (s.helper, s.limits.unwrap_or(Limits::USUAL), s.network),
-            None => (None, Limits::USUAL, None),
+        let (test_helper, limits, test_network, test_from) = match setup {
+            Some(s) => (s.helper, s.limits.unwrap_or(Limits::USUAL), s.network, s.from),
+            None => (None, Limits::USUAL, None, None),
         };
         #[cfg(not(test))]
         let limits = match setup {
@@ -1574,8 +1575,12 @@ impl Run {
                 // The same port for both kinds of address. IPv4 must have it; where IPv6 cannot, the node goes
                 // without IPv6 this once rather than give up the port.
                 let unusable = |e| format!("The direct network could not start: {e:#}");
+                #[cfg(not(test))]
+                let from = Ipv4Addr::UNSPECIFIED;
+                #[cfg(test)]
+                let from = test_from.unwrap_or(Ipv4Addr::UNSPECIFIED);
                 builder = builder
-                    .bind_addr((Ipv4Addr::UNSPECIFIED, port))
+                    .bind_addr((from, port))
                     .map_err(unusable)?
                     .bind_addr_with_opts((Ipv6Addr::UNSPECIFIED, port), BindOpts::default().set_is_required(false))
                     .map_err(unusable)?;

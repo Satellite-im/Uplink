@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:media_kit/media_kit.dart' as mk;
 
+import '../files/held_player.dart';
+
 /// Playing a voice message on a computer with no native player for one (GMFB-32): Windows and Linux, by libmpv through
 /// media_kit, which the app's video player already carries (lib/ui/video_engine.dart). The Mac and the iPhone play with
 /// DeskSound.swift. It tells where it has got to as theirs does (`{part, position, duration, playing}` in
@@ -39,11 +41,10 @@ class DeskPlayer {
     await halt();
     if (bytes == null || bytes.isEmpty) return 'the sound isn\'t here';
     try {
-      mk.MediaKit.ensureInitialized();
       final dir = Directory('${Directory.systemTemp.path}${PlatformInfo.pathSeparator}ghost-voice-play')..createSync(recursive: true);
       final file = File('${dir.path}${PlatformInfo.pathSeparator}part-$part.m4a');
       await file.writeAsBytes(bytes, flush: true);
-      final player = mk.Player();
+      final player = heldPlayer();
       _player = player;
       _part = part;
       _at = Duration.zero;
@@ -70,7 +71,7 @@ class DeskPlayer {
           _say(ended: true);
           unawaited(halt());
         }));
-      await player.open(mk.Media(file.path));
+      await openHeld(player, file.path);
       return null;
     } catch (e) {
       await halt();

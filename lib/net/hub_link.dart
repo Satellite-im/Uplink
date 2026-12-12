@@ -29,8 +29,9 @@ abstract class HubLinkEnd {
 typedef HubDial = Future<HubLink> Function(String url);
 
 /// Dials the hub at [url] as the platform this runs on does: a WebSocket, dart:io's or the browser's. Ten seconds
-/// to connect (through Tor, as long as Tor is given: hub_link_io.dart), then a TimeoutException. A relay hosted from someone's app (`ghost-relay://…`,
-/// lib/relay_host/address.dart) is no WebSocket's: it is dialled as [HubDials.hosted] says.
+/// to connect (through Tor or the VPN, as long as that way is given: hub_link_io.dart), then a TimeoutException. A
+/// relay hosted from someone's app (`ghost-relay://…`, lib/relay_host/address.dart) is no WebSocket's: it is dialled
+/// as [HubDials.hosted] says.
 Future<HubLink> dialHub(String url) {
   if (url.trim().toLowerCase().startsWith('ghost-relay://')) {
     final dial = HubDials.hosted;
@@ -38,6 +39,15 @@ Future<HubLink> dialHub(String url) {
   }
   return platform.dialHub(url);
 }
+
+/// How long a caller that dials [url] itself and asks one thing there (another relay's username, lib/net/relay_ask.dart;
+/// whether a relay answers, lib/net/relay_choice.dart) gives the dial and the answer: [direct], its own time, where
+/// nothing is in between; through Tor or the VPN, as much longer as [dialHub] gives the way there
+/// (hub_link_io.dart, Tunnel.dialWithin), so the caller doesn't give up on a dial still under way. Cut at their own ten
+/// and eight seconds, both gave up on a relay's onion reached cold through Tor, which takes 17 to 85 s (found with the
+/// live suite, 2026-12-11; Matt: "start on … anything else you found"). A relay hosted from someone's app is dialled
+/// over Direct, never through either: [direct].
+Duration dialGiven(String url, Duration direct) => url.trim().toLowerCase().startsWith('ghost-relay://') ? direct : platform.dialGiven(url, direct);
 
 /// Why a [dialHub] failed, in the platform's own few words: what Settings › Routes says after "Couldn't connect"
 /// (relay_choice.dart).

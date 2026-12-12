@@ -20,6 +20,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../platform_info.dart';
 
 /// What one member call came to: the result's content blocks (text, image, browser_state), and whether it failed.
@@ -175,6 +177,7 @@ class ClaudeBrowser implements ClaudeBrowsing {
   @override
   Future<BrowserResult> call(String name, Map<String, Object?> input) async {
     if (!members.contains(name)) return _error('Error: $name is not enabled in this environment.');
+    if (_closed) return _error('Error: The browser was closed.');
     try {
       await (_starting ??= _start());
       if (_closed) return _error('Error: The browser was closed.');
@@ -189,8 +192,13 @@ class ClaudeBrowser implements ClaudeBrowsing {
   }
 
   @override
-  Future<void> close() async {
+  Future<void> close() {
     _closed = true;
+    return _end();
+  }
+
+  /// The browser ended and its profile taken away, whatever there is of either.
+  Future<void> _end() async {
     final ws = _ws;
     if (ws != null) {
       try {
@@ -223,7 +231,26 @@ class ClaudeBrowser implements ClaudeBrowsing {
 
   BrowserResult _error(String text) => (content: [{'type': 'text', 'text': text}], error: true);
 
+  /// Starts the browser. One that won't start is ended, nothing of it left behind, and the next call starts it again:
+  /// kept as it was, one slow start (a computer waking, Chrome updating itself) was every later answer of the task's
+  /// too (seen in CI, 2026-12-11: nine calls refused in 10 ms each after one start past [startWait]).
   Future<void> _start() async {
+    try {
+      await _launch();
+    } catch (_) {
+      await _end();
+      _tabs.clear();
+      _active = null;
+      _starting = null;
+      rethrow;
+    }
+  }
+
+  /// How long a browser has to say it listens.
+  @visibleForTesting
+  static Duration startWait = const Duration(seconds: 20);
+
+  Future<void> _launch() async {
     final exe = executable ?? find();
     if (exe == null) {
       throw const _Fail('Error: There is no Chrome, Chromium, Edge or Brave on this computer for the browser. Install Google Chrome (or set CHROME_PATH), then try again.');
@@ -248,16 +275,13 @@ class ClaudeBrowser implements ClaudeBrowsing {
       'about:blank',
     ];
     final p = _process = await Process.start(exe, args);
-    if (_closed) {
-      // Closed while it started: ended now, not left running.
-      await close();
-      throw const _Fail('Error: The browser was closed.');
-    }
+    // Closed while it started: ended now ([_start]), not left running.
+    if (_closed) throw const _Fail('Error: The browser was closed.');
     p.stdout.listen((_) {});
     p.stderr.listen((_) {});
     // Its port, written in the profile once it listens.
     final portFile = File('${profile.path}/DevToolsActivePort');
-    final until = DateTime.now().add(const Duration(seconds: 20));
+    final until = DateTime.now().add(startWait);
     List<String>? lines;
     while (!_closed && DateTime.now().isBefore(until)) {
       if (await portFile.exists()) {
@@ -269,16 +293,11 @@ class ClaudeBrowser implements ClaudeBrowsing {
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    if (lines == null) {
-      await close();
-      throw _Fail('Error: The browser ($exe) did not start within 20 seconds.');
-    }
+    if (_closed) throw const _Fail('Error: The browser was closed.');
+    if (lines == null) throw _Fail('Error: The browser ($exe) did not start within ${startWait.inSeconds} seconds.');
     final url = 'ws://127.0.0.1:${lines[0].trim()}${lines[1].trim()}';
     final ws = _ws = await WebSocket.connect(url, customClient: HttpOverrides.runWithHttpOverrides(() => HttpClient(), _Direct())).timeout(const Duration(seconds: 10));
-    if (_closed) {
-      await close();
-      throw const _Fail('Error: The browser was closed.');
-    }
+    if (_closed) throw const _Fail('Error: The browser was closed.');
     ws.listen(_heard, onDone: () {
       _ws = null;
       for (final c in _pending.values) {

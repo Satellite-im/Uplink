@@ -45,7 +45,7 @@ class HelperPin {
 
 /// Fetches [url] into [path]`.part`, going on from what an earlier try left ([fetchFileInto]'s shape): a test gives
 /// its own.
-typedef HelperFetch = Future<void> Function(String url, String path, {required void Function(int got, int? whole) got, required bool Function() stop});
+typedef HelperFetch = Future<void> Function(String url, String path, {int? most, required void Function(int got, int? whole) got, required bool Function() stop});
 
 class HelperStore extends ChangeNotifier {
   /// Nothing is read or fetched here: a test gives its own [pins], [root], [platform] and [fetch].
@@ -68,9 +68,6 @@ class HelperStore extends ChangeNotifier {
   final _going = <String, Future<String?>>{};
   final _part = <String, double>{};
   final _errors = <String, String>{};
-
-  /// Files whose SHA-256 was checked since the app started, by path: each is read whole once, not at every start.
-  final _checked = <String>{};
 
   /// What kind of computer this is, as a pin's key names it; null on a phone or in a browser, where nothing is fetched.
   static String? get here {
@@ -103,7 +100,7 @@ class HelperStore extends ChangeNotifier {
     return '${root.path}$s$name$s${p.sha256}$s${p.file}';
   }
 
-  /// [name]'s file where it is here whole, by its size (its SHA-256 is checked as it is first used: [ensure]).
+  /// [name]'s file where it is here whole, by its size (its SHA-256 is checked before every start: [ensure]).
   String? kept(String name) {
     final path = _pathOf(name), p = pin(name);
     if (path == null || p == null) return null;
@@ -122,7 +119,8 @@ class HelperStore extends ChangeNotifier {
 
   /// [name]'s file, fetched first where it is not here: its path once it is here and is the file this build pins, or
   /// null where this build names none for this computer, the fetch failed ([error] says why), or what came was not
-  /// the file. Asked again while a fetch is under way, it waits for that one.
+  /// the file. Asked before every start of a helper, as each is read whole against its pin each time (Matt, 2026-12-12:
+  /// "a helper is checked before every start"). Asked again while a fetch is under way, it waits for that one.
   Future<String?> ensure(String name) => _going[name] ??= _ensure(name).whenComplete(() {
         _going.remove(name);
         _part.remove(name);
@@ -138,7 +136,7 @@ class HelperStore extends ChangeNotifier {
         _part[name] = 0;
         notifyListeners();
         var told = DateTime.fromMillisecondsSinceEpoch(0);
-        await _fetch('$_base/$name/${p.sha256}/${p.file}', path, stop: () => false, got: (got, _) {
+        await _fetch('$_base/$name/${p.sha256}/${p.file}', path, most: p.bytes, stop: () => false, got: (got, _) {
           _part[name] = p.bytes == 0 ? 0 : (got / p.bytes).clamp(0, 1).toDouble();
           // Told a few times a second: the bar has no more to draw.
           final now = DateTime.now();
@@ -154,24 +152,33 @@ class HelperStore extends ChangeNotifier {
           await part.delete();
           throw const FormatException('What came was not the file this version of Uplink asks for');
         }
+        // Made to run before it has its name: one named first and not yet made so, as the app was quit, could never be
+        // started, and passed every later check.
+        await _mayRun(part.path);
         await part.rename(path);
-        _checked.add(path);
-        if (!PlatformInfo.isWindows) await Process.run('chmod', ['755', path]);
         unawaited(_prune(name, keep: p.sha256));
-      } else if (!_checked.contains(path)) {
-        // Here from an earlier run: read whole once per start, since the folder is one any program of this person's
-        // may write to. Changed, it goes, and is fetched again.
+      } else {
+        // Here already: read whole before every start, since the folder is one any program of this person's may write
+        // to. Changed, it goes, and is fetched again.
         if (await _sha256(path) != p.sha256) {
           await File(path).delete();
           return _ensure(name);
         }
-        _checked.add(path);
+        await _mayRun(path);
       }
       return path;
     } catch (e) {
       _errors[name] = e is FormatException ? e.message : 'Couldn\'t download it. Check the connection and try again.';
       return null;
     }
+  }
+
+  /// Lets the file at [path] be run, where it can't be yet. Windows asks nothing of a file for that.
+  static Future<void> _mayRun(String path) async {
+    if (PlatformInfo.isWindows || (await FileStat.stat(path)).mode & 0x49 == 0x49) return;
+    // By its whole path: the bare name is looked for wherever PATH says.
+    final r = await Process.run('/bin/chmod', ['755', path]);
+    if (r.exitCode != 0) throw FileSystemException('Could not be made to run', path);
   }
 
   /// A file's SHA-256 in lower-case hex, read off the thread that draws: a helper is tens of megabytes.
@@ -193,7 +200,6 @@ class HelperStore extends ChangeNotifier {
       final dir = Directory('${root.path}${PlatformInfo.pathSeparator}$name');
       if (await dir.exists()) await dir.delete(recursive: true);
     } catch (_) {}
-    _checked.removeWhere((p) => p.contains('${PlatformInfo.pathSeparator}$name${PlatformInfo.pathSeparator}'));
     notifyListeners();
   }
 
@@ -205,7 +211,7 @@ class HelperStore extends ChangeNotifier {
       if (c.isNotEmpty && File(c).existsSync()) return c;
     }
     if (!offers(name) || (!fetch && kept(name) == null)) return null;
-    // Here already, it is still read once against its pin before it is run.
+    // Here already, it is still read against its pin before it is run.
     return ensure(name);
   }
 }

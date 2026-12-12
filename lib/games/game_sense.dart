@@ -20,6 +20,8 @@ import '../platform_info.dart';
 
 import 'package:flutter/foundation.dart';
 
+import '../desktop/windows_programs.dart';
+
 /// Games known by their program's name (lower case, no `.exe` or `.app`), for those outside a library's folder.
 const Map<String, String> knownGames = {
   'runelite': 'Old School RuneScape',
@@ -122,7 +124,7 @@ class GameSense {
   /// The paths of the programs running now.
   Future<List<Running>> running() async {
     final out = _windows
-        ? await runner('powershell', const ['-NoProfile', '-NonInteractive', '-Command', r'Get-CimInstance Win32_Process | ForEach-Object { $_.ExecutablePath }'])
+        ? await runner(windowsPowerShell, const ['-NoProfile', '-NonInteractive', '-Command', r'Get-CimInstance Win32_Process | ForEach-Object { $_.ExecutablePath }'])
         : await runner('/bin/ps', const ['-axo', 'comm=']);
     return [for (final l in const LineSplitter().convert(out)) if (l.trim().isNotEmpty) l.trim()];
   }

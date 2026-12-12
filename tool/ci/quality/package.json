@@ -1,0 +1,9 @@
+{
+  "name": "uplink-quality-tools",
+  "private": true,
+  "description": "The linter for JavaScript and TypeScript and the finder of copied code that Uplink's code quality report runs (tool/ci/messaging-quality.yml); docs/QUALITY.md.",
+  "dependencies": {
+    "jscpd": "5.4.3",
+    "oxlint": "1.97.0"
+  }
+}

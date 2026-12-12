@@ -69,6 +69,11 @@ const KNOWN = {
   // A sign-in by password with no texted code waits for a device already signed in to approve it
   // (relay/lib/accounts.dart; docs/DEVICE_APPROVAL.md). Only on the relay that keeps the accounts.
   GHOST_ACCT_APPROVAL: /^[01]$/,
+  // How many accounts may be made in a day by everyone together, how many there may be, and the megabytes of backups at
+  // which no more are taken (relay/lib/accounts.dart; relay/README.md says what each costs in memory).
+  GHOST_ACCT_NEW_A_DAY: /^[0-9]{1,5}$/,
+  GHOST_ACCT_MOST: /^[0-9]{1,6}$/,
+  GHOST_ACCT_MB: /^[0-9]{1,4}$/,
   GHOST_WIRE_MB: /^[0-9]{1,4}$/,
   GHOST_WIRE_EACH_MB: /^[0-9]{1,4}$/,
   GHOST_WIRE_STALL_S: /^[0-9]{1,3}$/,

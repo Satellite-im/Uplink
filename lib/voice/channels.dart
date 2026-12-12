@@ -96,10 +96,16 @@ class Voice extends ChangeNotifier {
   Listenable get shape => _shape;
   final _Said _shape = _Said();
 
+  /// [shape], and each room's own (HangoutRoom.shape): who is in the spaces and what they say of themselves, and not a
+  /// word of what is written in them or that it was read. For what lists people.
+  Listenable get people => _people;
+  final _Said _people = _Said();
+
   @override
   void notifyListeners() {
     super.notifyListeners();
     _shape.say();
+    _people.say();
   }
 
   /// A room said something of itself, or was read: Voice's own listeners hear of it, [shape]'s do not.
@@ -749,18 +755,24 @@ class Voice extends ChangeNotifier {
   /// How many of [c]'s messages from others came after this device last read it.
   int unreadIn(VoiceChannel c) {
     final room = _hangouts[c.seed];
-    if (room == null) return 0;
-    final since = _readAt[c.seed] ?? 0;
-    return room.messages.where((m) => m.at > since && m.from != room.me).length;
+    return room == null ? 0 : _since(c, room).where((m) => m.from != room.me).length;
+  }
+
+  /// [room]'s messages since this device last read it, the newest first: from the end of what it holds (oldest first)
+  /// back to the first already read, and not the month behind it. Counted for every circle's ring and every space's row
+  /// at each message that comes.
+  Iterable<HangoutMessage> _since(VoiceChannel c, HangoutRoom room) sync* {
+    final since = _readAt[c.seed] ?? 0, all = room.messages;
+    for (var i = all.length - 1; i >= 0 && all[i].at > since; i--) {
+      yield all[i];
+    }
   }
 
   /// How many of [c]'s unread messages ([unreadIn]) mention this device (Matt, 2026-11-19: "Add mentions support to
   /// spaces and circles with the @user prefix"): what an "@" on its unread mark counts.
   int mentionsIn(VoiceChannel c) {
     final room = _hangouts[c.seed];
-    if (room == null) return 0;
-    final since = _readAt[c.seed] ?? 0;
-    return room.messages.where((m) => m.at > since && m.from != room.me && room.mentionsMe(m)).length;
+    return room == null ? 0 : _since(c, room).where((m) => m.from != room.me && room.mentionsMe(m)).length;
   }
 
   /// [c]'s chat is read to its newest message, its threads' replies with it ([_newestAt]), and this account's other
@@ -1051,6 +1063,7 @@ class Voice extends ChangeNotifier {
     room.onSignal = (from, said) => SmsSpaces.instance.signal(room, from, said);
     room.addListener(() => SmsSpaces.instance.roomChanged(room));
     room.addListener(_roomSaid);
+    room.shape.addListener(_people.say);
     return _hangouts[c.seed] = room;
   }
 
@@ -1562,7 +1575,7 @@ class SpaceThreadEntry {
   String get id => root.id;
 }
 
-/// [Voice.shape]'s teller.
+/// [Voice.shape]'s teller, and [Voice.people]'s.
 class _Said extends ChangeNotifier {
   void say() => notifyListeners();
 }

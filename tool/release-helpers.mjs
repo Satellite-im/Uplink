@@ -18,7 +18,9 @@
  *   --platform mac-arm64,linux-x64  these kinds of computer alone (mac-arm64, mac-x64, linux-x64)
  *   --take windows-x64=<folder>   pins files built and signed elsewhere, as they are: Windows' come from its
  *                                 workflow (.github/workflows/windows.yml keeps the signed helpers as an artifact),
- *                                 since only that can sign them and Windows refuses a program nobody signed
+ *                                 since only that can sign them and Windows refuses a program nobody signed. Each is
+ *                                 taken only where the build says, in built-from.json beside them, that it made that
+ *                                 very file from the source checked out here (tool/lib/helper_pins.mjs, notBuiltFrom)
  *   --again                       a helper whose source has not changed since its pin is built and published again
  *
  * WHAT A COPY OF THE APP BELIEVES is the SHA-256 and size written into it (lib/inbox/helper_pins.g.dart), never the
@@ -46,7 +48,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, wr
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PINS_FILE, readPins, sourceOf, sourceVersion, writePins } from './lib/helper_pins.mjs';
+import { BUILT_FROM, PINS_FILE, notBuiltFrom, readPins, sourceOf, sourceVersion, writePins } from './lib/helper_pins.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Where a copy of the app asks (lib/inbox/helper_store.dart: lib/site.dart's backendUrl), read from the app's own source
@@ -243,10 +245,13 @@ for (const { platform, folder } of taken) {
       say(`  ${key} is pinned at ${version} already: not taken again`);
       continue;
     }
+    // Its pin names the version of the source here: a file of an earlier build would be given out as today's.
+    const why = notBuiltFrom(folder, fileName, version);
+    if (why) fail(`${key} is not taken: ${why}. Nothing was sent.`);
     const stage = join(OUT, 'stage', platform, name);
     mkdirSync(stage, { recursive: true });
     copyFileSync(join(folder, fileName), join(stage, fileName));
-    say(`  ${key} taken from ${join(folder, fileName)} as it is (its signature is not checked here)`);
+    say(`  ${key} taken from ${join(folder, fileName)} as it is: built from ${version}, says ${BUILT_FROM} (its signature is not checked here)`);
     made.push({ key, name, platform, file: fileName, version, stage: join(stage, fileName) });
   }
 }

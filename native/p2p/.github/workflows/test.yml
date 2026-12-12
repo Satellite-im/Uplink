@@ -1,0 +1,46 @@
+# The core's own tests, `cargo test --release --locked`, on every push and pull request, on Linux and Windows (Matt,
+# 2026-12-12: "I'd like to have CI process run tests on every repo"), with the Rust rust-toolchain.toml names.
+# The ML-KEM tests read test/vectors/ml_kem_768.json two folders up, where the app keeps this crate (native/p2p), so
+# the crate is checked out at native/p2p and that one folder of the app's repository beside it.
+# The actions are named by commit, so a tag moved later cannot change what runs here; the comment says which tag.
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: native/p2p
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: native/p2p
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: UplinkMessenger/Uplink
+          path: app
+          sparse-checkout: test/vectors
+      - name: The vectors, where the tests look for them
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: mkdir -p test && cp -r app/test/vectors test/vectors
+      - name: Rust, as rust-toolchain.toml names it
+        run: |
+          rustup toolchain install --no-self-update
+          rustc --version
+      - name: The core's tests
+        run: cargo test --release --locked

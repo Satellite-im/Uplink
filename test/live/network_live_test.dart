@@ -194,8 +194,8 @@ void main() {
 
   test('a packet for someone who has not yet signed in on the relay their record names (a move under way): it reaches them once they have, as the app sends again (syd → lhr)', () async {
     final from = relay('syd'), to = relay('lhr');
-    // B has signed a record naming London (as Homes.moveTo does before the app has signed in there) and given it out;
-    // it has never connected to London.
+    // B has signed a record naming London and given it out, and has never connected to London: as Homes.moveTo did
+    // until 2026-12-11, before the app had signed in there (it now signs in there first: the test after next).
     final bKeys = NetKeys.generate();
     final bRec = await HomeRecord.make(KeysSigner(bKeys), addresses: [to.hub], count: DateTime.now().millisecondsSinceEpoch ~/ 1000);
     final xKeys = NetKeys.generate();
@@ -276,6 +276,66 @@ void main() {
     print('sent at Frankfurt: $handed, passed on ${x.hub.passedOn(bKeys.id)}, refused ${x.hub.refusedWhy[bKeys.id]}');
     await until(() => got.any((a) => a.from == xKeys.id && listEquals(a.bytes, packet)), () => 'B on London never got it (${x.hub.refusedWhy[bKeys.id] ?? 'not refused'})', within: const Duration(seconds: 30));
     print('reached B at its new relay in ${DateTime.now().difference(t0).inMilliseconds} ms');
+  }, skip: unlessLive, timeout: const Timeout(Duration(minutes: 1)));
+
+  // London keeps what another relay passes it only for someone who has signed in there or given it their own record
+  // there (the test before last). Homes.moveTo gave the record naming London to the relay being left first, and friends
+  // heard it from there: what they wrote before the app had signed in at London was refused twice, and the app said
+  // "their relay would not take it" (found with this suite, 2026-12-11; Matt: "start on … anything else you found"). It
+  // signs in at the new relay and gives it the record there first.
+  test('an account that moves as the app moves it: a friend\'s packet before it has signed in at the new relay for good is kept there, not refused (syd → lhr, from fra)', () async {
+    final old = relay('syd'), next = relay('lhr'), third = relay('fra');
+    final bKeys = NetKeys.generate();
+    final bHomes = _homes(bKeys);
+    addTearDown(bHomes.dispose);
+    final b1 = _Conn(old, keys: bKeys);
+    bHomes.attach(b1.hub);
+    final bSaid = _homeAnswer(b1.hub, bKeys.id);
+    await b1.up();
+    expect((await bSaid)['ok'], isTrue);
+
+    final xKeys = NetKeys.generate();
+    final x = _Conn(third, keys: xKeys);
+    final xHomes = _homes(xKeys);
+    addTearDown(xHomes.dispose);
+    xHomes.attach(x.hub);
+    final xSaid = _homeAnswer(x.hub, xKeys.id);
+    await x.up();
+    expect((await xSaid)['ok'], isTrue);
+
+    // B moves to London as Net.setHub does, and leaves Sydney; it has not signed in at London for good yet.
+    var t = DateTime.now();
+    await bHomes.moveTo(next.hub);
+    print('the move (signed in at London first, then Sydney told) took ${DateTime.now().difference(t).inMilliseconds} ms');
+    final moved = bHomes.mine!;
+    expect(moved.h, [next.hub]);
+    bHomes.detach();
+    await b1.stop();
+
+    // X's app has heard B's new record (friends are told a friend at a time) and given it Frankfurt; X writes.
+    final gave = _homeAnswer(x.hub, bKeys.id);
+    xHomes.give(moved.toJson());
+    expect((await gave)['ok'], isTrue);
+    final packet = NetCrypto.randomBytes(40);
+    final Handed handed;
+    try {
+      handed = await x.hub.send(Peer(id: bKeys.id), packet);
+    } on CarrierError catch (e) {
+      fail('London refused it before B signed in there: ${x.hub.refusedWhy[bKeys.id] ?? e}');
+    }
+    print('sent at Frankfurt: $handed, passed on ${x.hub.passedOn(bKeys.id)}');
+    expect(handed, Handed.held);
+    expect(x.hub.passedOn(bKeys.id), isTrue, reason: 'kept at Frankfurt, not passed to London');
+
+    // B signs in at London for good, and is handed it.
+    final b2 = _Conn(next, keys: bKeys);
+    final got = <Arrived>[];
+    b2.hub.arrived.listen(got.add);
+    bHomes.attach(b2.hub);
+    t = DateTime.now();
+    await b2.up();
+    await until(() => got.any((a) => a.from == xKeys.id && listEquals(a.bytes, packet)), () => 'B on London never got it', within: const Duration(seconds: 30));
+    print('handed over on London ${DateTime.now().difference(t).inMilliseconds} ms after B signed in');
   }, skip: unlessLive, timeout: const Timeout(Duration(minutes: 1)));
 
   test('a room message crosses Sydney ↔ London through the box, both ways', () async {

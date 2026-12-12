@@ -23,6 +23,13 @@ class HeldFiles {
     return (await part.arrayBuffer().toDart).toDart.asUint8List();
   }
 
+  /// [length] bytes of what is held under [url] from [from], fewer at its end; null where it was let go.
+  static Future<Uint8List?> part(String url, int from, int length) async {
+    final b = _held[url];
+    if (b == null) return null;
+    return (await b.slice(from, from + length).arrayBuffer().toDart).toDart.asUint8List();
+  }
+
   static void release(String url) {
     if (_held.remove(url) != null) web.URL.revokeObjectURL(url);
   }

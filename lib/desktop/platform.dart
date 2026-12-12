@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
+import '../files/media_inside.dart';
 import 'desk_player.dart';
 import 'desk_voice.dart' show m4aMillis, isOgg, oggMillis;
 import 'linux_voice.dart';
@@ -315,9 +316,11 @@ class MacPlatform {
     }
   }
 
-  /// A picture of where a video starts and how long it runs (macos/Runner/DeskVideo.swift), from its bytes.
+  /// A picture of where a video starts and how long it runs (macos/Runner/DeskVideo.swift), from its bytes; null where
+  /// they are no video (lib/files/media_inside.dart).
   static Future<Map?> videoPreview(int id, Uint8List bytes, String ending) async {
     try {
+      if (!(await mediaInBytes(bytes)).playable) return null;
       return await _system.invokeMapMethod<Object?, Object?>('videoPreview', {'id': id, 'bytes': bytes, 'ext': ending});
     } catch (_) {
       return null;

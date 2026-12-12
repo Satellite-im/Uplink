@@ -16,7 +16,7 @@ import '../kit/settings_type.dart';
 import '../l10n/words.dart';
 import 'common.dart';
 
-/// Opens the file at [path], sent as [name]. A program, a script or the like ([programEndingOf]) is not opened: anyone
+/// Opens the file at [path], sent as [name]. A program, a script or the like ([programEndingOf], [programInside]) is not opened: anyone
 /// who can write to the person could have sent it. It can be shown in its folder, saved or shared.
 Future<void> openReceivedFile(BuildContext context, String path, String? name, {bool mine = false}) async {
   final shown = (name ?? '').trim().isEmpty ? path.split(RegExp(r'[/\\]')).last : name!.trim();
@@ -24,7 +24,7 @@ Future<void> openReceivedFile(BuildContext context, String path, String? name, {
   if (!mine) await markFromInternet(path);
   if (!context.mounted) return;
   final ending = programEndingOf(path, shown);
-  if (ending == null) {
+  if (ending == null && !programInside(path)) {
     await FilePlatform.open(path, shown);
     return;
   }
@@ -34,7 +34,7 @@ Future<void> openReceivedFile(BuildContext context, String path, String? name, {
     title: shown,
     header: Padding(
       padding: EdgeInsets.symmetric(horizontal: t.space(4), vertical: t.space(2)),
-      child: Text('A {ending} file can run a program, so it isn\'t opened from here. Open it yourself only if you trust whoever sent it.'.tf({'ending': '.$ending'}), style: pageText(t, t.fontSize('md'), height: 1.4, color: t.color('app-ink-2'))),
+      child: Text(ending == null ? 'This file is a program, so it isn\'t opened from here. Open it yourself only if you trust whoever sent it.'.t : 'A {ending} file can run a program, so it isn\'t opened from here. Open it yourself only if you trust whoever sent it.'.tf({'ending': '.$ending'}), style: pageText(t, t.fontSize('md'), height: 1.4, color: t.color('app-ink-2'))),
     ),
     choices: [
       if (FilePlatform.canReveal) Choice(FilePlatform.revealWord, Lucide.folderOpen, () => unawaited(FilePlatform.reveal(path))),

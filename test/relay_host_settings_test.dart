@@ -139,7 +139,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final words = textOf(tester, const ValueKey('host-words'));
-    for (final said in [hostSeesWords, hostRunsWords(phone: false), lanSeenWords, firewallWords('macos', 7787), 'deepspaceshipping.co doesn\'t take links from relays hosted from an app yet']) {
+    // The firewall's question is this computer's own: macOS's on a Mac, Linux's in CI (tool/ci/messaging-tests.yml).
+    for (final said in [hostSeesWords, hostRunsWords(phone: false), lanSeenWords, firewallWords(Platform.operatingSystem, 7787), 'deepspaceshipping.co doesn\'t take links from relays hosted from an app yet']) {
       expect(words, contains(said));
     }
     expect(host.on, isFalse, reason: 'nothing changes until the person says so');

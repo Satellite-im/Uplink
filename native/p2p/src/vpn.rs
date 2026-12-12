@@ -201,7 +201,9 @@ impl std::fmt::Debug for Config {
 /// Reads a wg-quick configuration: `[Interface]` with PrivateKey, Address, DNS and perhaps MTU; one `[Peer]` with
 /// PublicKey, Endpoint, and perhaps PresharedKey and PersistentKeepalive. AllowedIPs is passed over (everything
 /// through the proxy goes to the peer), as is anything else wg-quick knows (ListenPort, Table, PostUp...). Names are
-/// taken in any case, `#` begins a comment. What is wrong is said in words, for `ghost_vpn_problem`.
+/// taken in any case, `#` begins a comment. What is wrong is said in words, for `ghost_vpn_problem`: the line, the setting
+/// and what it should have been, and never what stood there, which with a line break lost or a value in the wrong place
+/// is a key.
 pub fn parse(text: &str) -> Result<Config, String> {
     #[derive(PartialEq)]
     enum Section {
@@ -230,7 +232,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
                     peers += 1;
                     Section::Peer
                 }
-                _ => return Err(format!("line {number}: no such section as {line}")),
+                _ => return Err(format!("line {number}: no such section")),
             };
             continue;
         }
@@ -240,29 +242,29 @@ pub fn parse(text: &str) -> Result<Config, String> {
             // The name is not said back: on a line that is no `name = value` (`PrivateKey: …=`), what stands before the
             // one `=` there is, a key's padding, is the key itself.
             (Section::None, _) => return Err(format!("line {number}: a setting before any section")),
-            (Section::Interface, "privatekey") => private_key = Some(key32(value).map_err(|e| format!("PrivateKey: {e}"))?),
+            (Section::Interface, "privatekey") => private_key = Some(key32(value).map_err(|e| format!("line {number}: PrivateKey: {e}"))?),
             (Section::Interface, "address") => {
                 if address.is_none() {
-                    address = first_ipv4(value, true).map_err(|e| format!("Address: {e}"))?;
+                    address = first_ipv4(value, true).map_err(|e| format!("line {number}: Address: {e}"))?;
                 }
             }
             (Section::Interface, "dns") => {
                 if dns.is_none() {
-                    dns = first_ipv4(value, false).map_err(|e| format!("DNS: {e}"))?;
+                    dns = first_ipv4(value, false).map_err(|e| format!("line {number}: DNS: {e}"))?;
                 }
             }
             (Section::Interface, "mtu") => match value.parse::<u16>() {
                 Ok(n) if (576..=9000).contains(&n) => mtu = Some(n),
-                _ => return Err(format!("MTU: {value} is not one from 576 to 9000")),
+                _ => return Err(format!("line {number}: MTU: not one from 576 to 9000")),
             },
-            (Section::Peer, "publickey") => public_key = Some(key32(value).map_err(|e| format!("PublicKey: {e}"))?),
-            (Section::Peer, "presharedkey") => preshared_key = Some(key32(value).map_err(|e| format!("PresharedKey: {e}"))?),
-            (Section::Peer, "endpoint") => endpoint = Some(host_port(value).ok_or_else(|| format!("Endpoint: {value} is not host:port"))?),
+            (Section::Peer, "publickey") => public_key = Some(key32(value).map_err(|e| format!("line {number}: PublicKey: {e}"))?),
+            (Section::Peer, "presharedkey") => preshared_key = Some(key32(value).map_err(|e| format!("line {number}: PresharedKey: {e}"))?),
+            (Section::Peer, "endpoint") => endpoint = Some(host_port(value).ok_or_else(|| format!("line {number}: Endpoint: not host:port"))?),
             (Section::Peer, "persistentkeepalive") => {
                 keepalive = Some(if value.eq_ignore_ascii_case("off") {
                     0
                 } else {
-                    value.parse::<u16>().map_err(|_| format!("PersistentKeepalive: {value} is not a number of seconds"))?
+                    value.parse::<u16>().map_err(|_| format!("line {number}: PersistentKeepalive: not a number of seconds"))?
                 })
             }
             _ => {}
@@ -299,22 +301,22 @@ fn key32(value: &str) -> Result<[u8; 32], &'static str> {
 
 /// The first IPv4 address in a comma-separated list, with or without a prefix length (`10.64.3.17/32`). IPv6 ones are
 /// passed over, and so (where `strict` is false: DNS's list may hold search domains) is anything that is no address.
-fn first_ipv4(list: &str, strict: bool) -> Result<Option<Ipv4Addr>, String> {
+fn first_ipv4(list: &str, strict: bool) -> Result<Option<Ipv4Addr>, &'static str> {
     for item in list.split(',').map(str::trim).filter(|item| !item.is_empty()) {
         let (addr, prefix) = item.split_once('/').map_or((item, None), |(addr, prefix)| (addr, Some(prefix)));
         if let Ok(v4) = addr.parse::<Ipv4Addr>() {
             if let Some(prefix) = prefix
                 && !matches!(prefix.parse::<u8>(), Ok(0..=32))
             {
-                return Err(format!("{item} has no prefix length IPv4 can have"));
+                return Err("not a prefix length IPv4 can have");
             }
             if v4.is_unspecified() || v4.is_broadcast() || v4.is_multicast() {
-                return Err(format!("{item} is no one host's address"));
+                return Err("no one host's address");
             }
             return Ok(Some(v4));
         }
         if addr.parse::<Ipv6Addr>().is_err() && strict {
-            return Err(format!("{item} is not an address"));
+            return Err("not an address");
         }
     }
     Ok(None)
@@ -329,13 +331,13 @@ fn host_port(value: &str) -> Option<(String, u16)> {
 }
 
 /// The endpoint's address, by the system's resolver: an IPv4 one where there is one (the nodes are reached over
-/// IPv4 first), or whatever came first.
+/// IPv4 first), or whatever came first. The name asked for isn't said where it isn't found: it is the configuration's.
 fn resolve_endpoint(config: &Config) -> Result<SocketAddr, String> {
     let found: Vec<SocketAddr> = (config.endpoint_host.as_str(), config.endpoint_port)
         .to_socket_addrs()
-        .map_err(|e| format!("the VPN server {} could not be found: {e}", config.endpoint_host))?
+        .map_err(|e| format!("the VPN server could not be found: {e}"))?
         .collect();
-    found.iter().find(|a| a.is_ipv4()).or(found.first()).copied().ok_or_else(|| format!("the VPN server {} has no address", config.endpoint_host))
+    found.iter().find(|a| a.is_ipv4()).or(found.first()).copied().ok_or_else(|| "the VPN server has no address".to_string())
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -480,8 +482,6 @@ struct Tunnel {
     rx: AtomicU64,
     tx: AtomicU64,
     problem: Mutex<String>,
-    /// The endpoint, as the problem names it.
-    endpoint: String,
 }
 
 impl Tunnel {
@@ -513,7 +513,6 @@ impl Tunnel {
             rx: AtomicU64::new(0),
             tx: AtomicU64::new(0),
             problem: Mutex::new(String::new()),
-            endpoint: format!("{}:{}", config.endpoint_host, config.endpoint_port),
         });
         tokio::spawn(engine(tunnel.clone(), tunn, udp));
         Ok(tunnel)
@@ -537,8 +536,8 @@ impl Tunnel {
             return problem;
         }
         match self.since_handshake(Instant::now()) {
-            None => format!("no answer from the VPN server {} in {} seconds", self.endpoint, FIRST_HANDSHAKE_TIME.as_secs()),
-            Some(age) => format!("no handshake with the VPN server {} for {} seconds", self.endpoint, age.as_secs()),
+            None => format!("no answer from the VPN server in {} seconds", FIRST_HANDSHAKE_TIME.as_secs()),
+            Some(age) => format!("no handshake with the VPN server for {} seconds", age.as_secs()),
         }
     }
 
@@ -708,7 +707,7 @@ async fn send(udp: &UdpSocket, tunnel: &Tunnel, datagram: &[u8]) {
         Ok(n) => {
             tunnel.tx.fetch_add(n as u64, Ordering::Relaxed);
         }
-        Err(e) => tunnel.set_problem(format!("the VPN server {} could not be sent to: {e}", tunnel.endpoint)),
+        Err(e) => tunnel.set_problem(format!("the VPN server could not be sent to: {e}")),
     }
 }
 
@@ -747,7 +746,7 @@ async fn engine(tunnel: Arc<Tunnel>, mut tunn: Tunn, udp: UdpSocket) {
                     // A connected UDP socket hears of an ICMP error this way: the peer's port closed, say. Noted, and
                     // not a reason to spin.
                     Err(e) => {
-                        tunnel.set_problem(format!("the VPN server {} could not be reached: {e}", tunnel.endpoint));
+                        tunnel.set_problem(format!("the VPN server could not be reached: {e}"));
                         tokio::time::sleep(Duration::from_millis(100)).await;
                     }
                 }

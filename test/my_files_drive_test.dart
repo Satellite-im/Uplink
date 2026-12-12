@@ -1,5 +1,6 @@
 // My files (GMFB-37, @matt: "A private file drive for each account, not tied to any space"): the drive every device of
 // one Uplink account makes from the account's own key, against the relay's files service as it is, on this machine.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/account/account_crypto.dart';
 import 'package:ghost_messaging/files/drive.dart';
 import 'package:ghost_messaging/files/files_store.dart';
+import 'package:ghost_messaging/files/folder_sync.dart';
 import 'package:ghost_messaging/me/me.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/file_seal.dart';
@@ -145,6 +147,116 @@ void main() {
       expect(phone.of(onPhone).info!.files, 0);
       expect(phone.of(onPhone).info!.used, lessThan(8192));
       desk.close(onDesk);
+    });
+
+    group('a device out of the account (removed from another device, or signed out: FilesStore.leaveDrives)', () {
+      test('reads nothing more of the drive, by a page left open on it either, and sends nothing to it', () async {
+        final phone = device(phoneKey, 'Matt'), desk = device(deskKey, 'Matt');
+        final onPhone = Drive.channelOf(Me.mineKeyOf(words)), onDesk = Drive.channelOf(Me.mineKeyOf(List.of(words)));
+        await phone.start();
+        await desk.start();
+        phone.upload(onPhone, [fileOf('before.txt', bytesOf(3000, 1)).path]);
+        await until(() => phone.transfers.isEmpty || phone.transfers.first.state == TransferState.done, reason: '${phone.transfers.firstOrNull?.error}');
+        // The computer has My files open, as its page or the folder synced with it holds it.
+        await desk.open(onDesk);
+        expect(desk.of(onDesk).files.values.single.name, 'before.txt');
+        expect(await desk.touch(onDesk), isTrue);
+
+        await desk.leaveDrives();
+        expect([desk.left(onDesk), phone.left(onPhone)], [isTrue, isFalse]);
+        // The account goes on without it.
+        phone.upload(onPhone, [fileOf('after.txt', bytesOf(3000, 2)).path]);
+        await until(() => phone.transfers.every((t) => t.state == TransferState.done), reason: '${phone.transfers.lastOrNull?.error}');
+        await phone.of(onPhone).refresh();
+        expect(phone.of(onPhone).files.values.map((f) => f.name), containsAll(['before.txt', 'after.txt']));
+        // The page still holds the channel, and its seed: nothing more is asked of the relay as the drive.
+        expect(await desk.touch(onDesk), isFalse);
+        await desk.of(onDesk).refresh();
+        expect(desk.of(onDesk).files.values.map((f) => f.name), isNot(contains('after.txt')));
+        // Nor sent: nothing is queued, in memory or on disk.
+        desk.upload(onDesk, [fileOf('from the removed device.txt', bytesOf(3000, 3)).path]);
+        expect(desk.transfers, isEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await phone.of(onPhone).refresh();
+        expect(phone.of(onPhone).files.values.map((f) => f.name), isNot(contains('from the removed device.txt')));
+        desk.close(onDesk);
+      });
+
+      test('left while the queue is being read as the app starts, what waited is not picked up after', () async {
+        final drive = Drive.channelOf(Me.mineKeyOf(AccountCrypto.newWords()));
+        final first = FilesStore.forTest(base: Uri.parse('http://127.0.0.1:9/files'), signer: deskKey, data: Directory('${dir.path}/starting'), name: 'starting', piece: 2);
+        stores.add(first);
+        await first.start();
+        first.upload(drive, [fileOf('tax.pdf', bytesOf(5000, 4)).path]);
+        final queue = File('${dir.path}/starting/queue.json');
+        await until(() => queue.existsSync() && queue.readAsStringSync().contains('tax.pdf'));
+        final kept = queue.readAsStringSync();
+        await first.clear();
+        Directory('${dir.path}/starting2').createSync();
+        File('${dir.path}/starting2/queue.json').writeAsStringSync(kept);
+        final desk = device(deskKey, 'starting2');
+        final starting = desk.start();
+        await desk.leaveDrives();
+        await starting;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(desk.transfers, isEmpty);
+        expect(File('${dir.path}/starting2/queue.json').readAsStringSync(), isNot(contains('tax.pdf')));
+        expect(relay.files!.spaces, 0, reason: 'nothing was sent as the drive');
+      });
+
+      test('a file the folder was sending as the device left does not keep its pass waiting for good', () async {
+        final desk = device(deskKey, 'Matt');
+        final drive = Drive.channelOf(Me.mineKeyOf(words));
+        await desk.start();
+        final sync = StoreDrive(desk, drive, tick: const Duration(milliseconds: 20));
+        final sending = sync.upload(fileOf('big.bin', bytesOf(9000 * 1000, 4)).path, null, 'big.bin');
+        await until(() => desk.transfers.isNotEmpty);
+        await desk.leaveDrives();
+        await expectLater(sending.timeout(const Duration(seconds: 5)), throwsA(isA<SyncSkip>()));
+      });
+
+      test('what waited to go up to it is stopped and off the queue on disk, so a restart sends none of it; another space\'s uploads stay', () async {
+        // No relay to be reached, so both uploads wait.
+        final away = Uri.parse('http://127.0.0.1:9/files');
+        FilesStore at(String name) {
+          final s = FilesStore.forTest(base: away, signer: deskKey, data: Directory('${dir.path}/$name'), name: name, piece: 2);
+          stores.add(s);
+          return s;
+        }
+
+        final drive = Drive.channelOf(Me.mineKeyOf(AccountCrypto.newWords()));
+        final space = VoiceChannel(seed: NetCrypto.hex(NetCrypto.randomBytes(32)), name: 'Drop box', mine: true, kind: SpaceKind.files, owner: NetCrypto.hex(deskKey.publicKey));
+        List<String> queued(String name) {
+          final f = File('${dir.path}/$name/queue.json');
+          return f.existsSync() ? [for (final j in jsonDecode(f.readAsStringSync()) as List) (j as Map)['n'] as String] : [];
+        }
+
+        final desk = at('desk');
+        await desk.start();
+        desk.upload(drive, [fileOf('tax.pdf', bytesOf(5000, 4)).path]);
+        desk.upload(space, [fileOf('notes.txt', bytesOf(5000, 5)).path]);
+        await until(() => queued('desk').length == 2, reason: 'the queue was never kept');
+        // A copy of the queue as it was, for a device that is removed before it has read it.
+        Directory('${dir.path}/cold').createSync();
+        File('${dir.path}/desk/queue.json').copySync('${dir.path}/cold/queue.json');
+
+        await desk.leaveDrives();
+        expect([for (final t in desk.transfers) t.name], ['notes.txt']);
+        expect(queued('desk'), ['notes.txt']);
+        // Started again on what it kept: the drive's upload is not picked up.
+        final again = at('desk');
+        await again.start();
+        expect([for (final t in again.transfers) t.name], ['notes.txt']);
+
+        // Removed before the queue was read this run (the check runs as the app starts): taken out on disk.
+        final cold = at('cold');
+        await cold.leaveDrives();
+        expect(queued('cold'), ['notes.txt']);
+        await cold.start();
+        expect([for (final t in cold.transfers) t.name], ['notes.txt']);
+        desk.upload(drive, [fileOf('more.pdf', bytesOf(100, 6)).path]);
+        expect([for (final t in desk.transfers) t.name], ['notes.txt'], reason: 'the drive is refused for the rest of the run');
+      });
     });
 
     test('another account\'s device finds nothing of it: its own drive is another room', () async {

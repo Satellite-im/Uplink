@@ -1,0 +1,270 @@
+# Uplink's unit tests and how much of the app they run, by CI (Matt, 2026-12-11: "wire this to a CI so it keeps itself
+# current and deploy when done"; then "code quality reports, unit tests, e2e tests, and more"). They run on Ubuntu
+# runners through tool/test_status.dart, and what came of them is published on a branch of its own, test-status:
+#   test_status.json   each test's last result, which Settings › E2E & Unit Tests reads in developer mode
+#                      (https://raw.githubusercontent.com/InfamousVague/glyph/test-status/test_status.json)
+#   coverage.json      the lines of lib/ they ran, in all and for each folder and file (tool/coverage.dart)
+# and on the branch ci-status, for the README's badges: status/Uplink/unit.json and status/Uplink/coverage.json
+# (tool/ci/ci-status.sh). The live suite (test/live) is messaging-e2e.yml's, which writes its half of test_status.json.
+#
+# WHERE THIS RUNS. Uplink's own repository (UplinkMessenger/Uplink) can't start a job: its account's runners are locked
+# for billing (tool/lib/runners.mjs). Its Windows and Linux builds run in InfamousVague/glyph, which holds each release in
+# messaging/, and so does this: it is glyph's .github/workflows/messaging-tests.yml. This file in the app's tool/ci/ is
+# its source (glyph's other messaging-*.yml are kept in glyph alone); copy it there whole, as it is.
+#
+# WHEN.
+#   - Each release, as it is pushed to glyph's main (messaging/ changed).
+#   - By hand: Run workflow, or `gh workflow run messaging-tests.yml --repo InfamousVague/glyph`.
+#   - A push to a branch named ci-unit-* (a trial of this file, or of unreleased code), which publishes to
+#     test-status-<that branch> and ci-status-trial, never to the real ones.
+#
+# HOW. Eight shares side by side, every eighth file each (tool/test_status.dart --shard), their logs and their coverage
+# read back as one run. A file that failed is run once more by itself: what passes then is a test that only sometimes
+# fails, named as that on the run's page; what fails twice has failed.
+#
+# The direct network's core (messaging/native/p2p) is built once and handed to every share as GHOST_P2P_LIB, so the
+# tests that use it run as on a Mac that has it built. A core that won't build holds nothing up: those tests skip, as
+# they do wherever there is none.
+#
+# WHAT IS RED. Always: a share that came to nothing (its files would be missing from the results, so none are
+# published). A test that failed twice, or coverage down by more than a point (tool/coverage.dart mostLost), only where
+# RED_ON_FAILURE below is 'true': the results and badges say it either way.
+name: Uplink's tests
+
+on:
+  push:
+    branches:
+      - main
+      - 'ci-unit-*'
+    paths:
+      - 'messaging/**'
+      - '.github/workflows/messaging-tests.yml'
+  workflow_dispatch:
+
+# One at a time for each results branch. One waiting is kept; a run queued behind it takes its place.
+concurrency:
+  group: messaging-tests-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Where the results are published: test-status from main, test-status-<branch> from a trial, so a trial never
+  # stands in for a release's results in the app. The badges' the same.
+  RESULTS: ${{ github.ref_name == 'main' && 'test-status' || format('test-status-{0}', github.ref_name) }}
+  CI_STATUS: ${{ github.ref_name == 'main' && 'ci-status' || 'ci-status-trial' }}
+  # As many as the unit job's shares, below.
+  SHARES: 8
+  RED_ON_FAILURE: 'false'
+
+defaults:
+  run:
+    working-directory: messaging
+
+jobs:
+  # The direct network's core, once for every share, as messaging-linux.yml builds it.
+  core:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: messaging/native/p2p
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust, as rust-toolchain.toml names it
+        run: |
+          rustup toolchain install --no-self-update
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: messaging/native/p2p
+
+      - name: Build the core
+        run: cargo build --release --locked
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: core
+          path: messaging/native/p2p/target/release/libghost_p2p.so
+          retention-days: 3
+
+  unit:
+    needs: core
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      SHARE: ${{ matrix.share }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Flutter the Mac builds with (pubspec.yaml's environment; tool/release.mjs), as messaging-linux.yml has it.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: core
+          path: ${{ runner.temp }}/core
+
+      - name: The core, where it was built
+        run: |
+          if [ -f "$RUNNER_TEMP/core/libghost_p2p.so" ]; then
+            echo "GHOST_P2P_LIB=$RUNNER_TEMP/core/libghost_p2p.so" >> "$GITHUB_ENV"
+          else
+            echo "No core: the tests that need it skip." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          mkdir "$RUNNER_TEMP/kept"
+
+      - name: This share of the unit tests
+        run: |
+          dart run tool/test_status.dart unit --shard "$SHARE/$SHARES" --save "$RUNNER_TEMP/kept/unit-$SHARE.jsonl" \
+            --coverage "$RUNNER_TEMP/kept/unit-$SHARE.info" --out "$RUNNER_TEMP/share.json" | tee "$RUNNER_TEMP/said.txt"
+
+      # More than a few files failing is something broken, which a second run would only say again.
+      - name: The files that failed, once more by themselves
+        run: |
+          mapfile -t again < <(sed -nE 's/^  failed: ([^:]+_test\.dart): .*/\1/p' "$RUNNER_TEMP/said.txt" | sort -u)
+          if [ "${#again[@]}" -gt 0 ] && [ "${#again[@]}" -le 12 ]; then
+            dart run tool/test_status.dart unit --save "$RUNNER_TEMP/kept/again-$SHARE.jsonl" --out "$RUNNER_TEMP/again.json" -- "${again[@]}"
+          fi
+
+      # One share loads every file of lib/ too, so that one no test goes near counts as none of it run. A file it can't
+      # load costs the report those files, not the run.
+      - name: Every file of lib/, for the coverage
+        if: matrix.share == 0
+        continue-on-error: true
+        run: |
+          dart run tool/coverage.dart every test/ci_every_file_test.dart
+          flutter test --coverage --coverage-path="$RUNNER_TEMP/kept/every.info" test/ci_every_file_test.dart
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-${{ matrix.share }}
+          path: ${{ runner.temp }}/kept/
+          retention-days: 14
+
+  # The shares read as one run, and published.
+  results:
+    needs: unit
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # The results branches are written with the run's own GITHUB_TOKEN: no other key.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: unit-*
+          path: ${{ runner.temp }}/logs
+          merge-multiple: true
+
+      - id: app
+        name: What was run
+        run: |
+          commit=$(bash tool/ci/app-commit.sh)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          # A status file names the app's commit or none, never glyph's.
+          case "$commit" in glyph:*) ;; *) echo "said=$commit" >> "$GITHUB_OUTPUT" ;; esac
+
+      - id: whole
+        name: Every share has its results
+        run: |
+          shopt -s nullglob
+          logs=("$RUNNER_TEMP"/logs/unit-*.jsonl) lines=("$RUNNER_TEMP"/logs/unit-*.info)
+          echo "${#logs[@]} of $SHARES shares have results, ${#lines[@]} their coverage." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "shares=${#logs[@]}" >> "$GITHUB_OUTPUT"
+          echo "unit=$([ "${#logs[@]}" -eq "$SHARES" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "coverage=$([ "${#lines[@]}" -eq "$SHARES" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
+      - id: coverage
+        name: The coverage, the shares' as one, beside the last run's
+        if: steps.whole.outputs.coverage == 'yes'
+        env:
+          COMMIT: ${{ steps.app.outputs.commit }}
+        run: |
+          if git fetch -q --depth 1 origin "+refs/heads/$RESULTS:refs/remotes/origin/$RESULTS"; then
+            git show "refs/remotes/origin/$RESULTS:coverage.json" > "$RUNNER_TEMP/last.json" || rm -f "$RUNNER_TEMP/last.json"
+          fi
+          dart run tool/coverage.dart report "$RUNNER_TEMP"/logs/*.info --out "$RUNNER_TEMP/coverage.json" --was "$RUNNER_TEMP/last.json" \
+            --summary "$RUNNER_TEMP/coverage.md" --outputs "$GITHUB_OUTPUT" --commit "$COMMIT" \
+            --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - id: publish
+        name: Publish
+        if: steps.whole.outputs.unit == 'yes'
+        run: |
+          shopt -s nullglob
+          given=("$RUNNER_TEMP"/logs/unit-*.jsonl "$RUNNER_TEMP"/logs/again-*.jsonl)
+          [ ! -f "$RUNNER_TEMP/coverage.json" ] || given+=("$RUNNER_TEMP/coverage.json")
+          bash tool/ci/publish-test-status.sh unit "${given[@]}"
+
+      - name: The coverage, on the run's page
+        if: ${{ !cancelled() && steps.coverage.outcome == 'success' }}
+        run: cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The badges' files
+        if: ${{ !cancelled() }}
+        env:
+          COMMIT: ${{ steps.app.outputs.said }}
+          SHARES_IN: ${{ steps.whole.outputs.shares }}
+          PUBLISHED: ${{ steps.publish.outcome }}
+          PASSED: ${{ steps.publish.outputs.passed }}
+          FAILED: ${{ steps.publish.outputs.failed }}
+          COVERED: ${{ steps.coverage.outcome }}
+          STATE: ${{ steps.coverage.outputs.state }}
+          SAYS: ${{ steps.coverage.outputs.says }}
+        run: |
+          many() { echo "$1" | sed ':a;s/\B[0-9]\{3\}\>/,&/;ta'; }
+          if [ "$PUBLISHED" != success ]; then
+            bash tool/ci/ci-status.sh Uplink unit unknown "${SHARES_IN:-0} of $SHARES shares finished" "$COMMIT"
+          elif [ "$FAILED" -gt 0 ]; then
+            bash tool/ci/ci-status.sh Uplink unit failed "$(many "$FAILED") of $(many "$((PASSED + FAILED))") failed" "$COMMIT"
+          else
+            bash tool/ci/ci-status.sh Uplink unit passed "$(many "$PASSED") passed" "$COMMIT"
+          fi
+          if [ "$COVERED" = success ]; then
+            bash tool/ci/ci-status.sh Uplink coverage "$STATE" "$SAYS" "$COMMIT"
+          else
+            bash tool/ci/ci-status.sh Uplink coverage unknown 'not measured' "$COMMIT"
+          fi
+
+      - name: What the run came to
+        if: ${{ !cancelled() }}
+        env:
+          WHOLE: ${{ steps.whole.outputs.unit }}
+          FAILED: ${{ steps.publish.outputs.failed }}
+          COVERAGE: ${{ steps.coverage.outputs.state }}
+        run: |
+          red=()
+          [ "${FAILED:-0}" -eq 0 ] || red+=("$FAILED failed, run twice")
+          [ "$COVERAGE" != failed ] || red+=("coverage fell")
+          [ "${#red[@]}" -eq 0 ] || printf '%s\n' "${red[@]}"
+          [ "$WHOLE" = yes ] || { echo "A share has no results: nothing was published." >&2; exit 1; }
+          [ "${#red[@]}" -eq 0 ] || [ "$RED_ON_FAILURE" != true ]

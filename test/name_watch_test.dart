@@ -711,7 +711,8 @@ void main() {
   test('S1 and N2: the relay\'s lookups are the account\'s, so its devices share the days between them, not the friends, and the watch\'s share of an hour: each friend asked once a day by one device, and every device asks about every friend in n days; told too many, a device asks nothing for an hour', () async {
     final clock = FakeClock();
     final dir = _Directory(clock);
-    final friends = [for (var i = 0; i < 90; i++) WatchedName('friend$i', NetCrypto.hex(NetCrypto.randomBytes(16)), 'k')];
+    // The same ids every time: when each is asked goes by its id, and one draw in thirty has nobody due in the hour below.
+    final friends = [for (var i = 0; i < 90; i++) WatchedName('friend$i', NetCrypto.hex(NetCrypto.sha256([0, 1, i]).sublist(0, 16)), 'k')];
     final start = clock.ms;
     final byDevice = [for (var d = 0; d < 3; d++) <({String name, int at})>[]];
     final devices = [for (var d = 0; d < 3; d++) _bare(clock, dir, me: 'a' * 32, friends: () => friends, share: () => (index: d, of: 3), kept: {}, asked: byDevice[d])];

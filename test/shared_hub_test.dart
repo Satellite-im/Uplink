@@ -66,4 +66,25 @@ void main() {
     // Feedback from a page: sendFeedbackLive asks sharedHubHere, as above.
     expect(File('lib/ui/feedback_screen.dart').readAsStringSync(), contains('sendFeedbackOrOurs(hubUrl: sharedHubHere(inUse),'));
   });
+
+  // A doc link names what its file can see: [sharedHubFor] in a file that imports sharedHubHere alone links nothing,
+  // and said the box where a page in a browser asks its own relay (lib/stardust/stardust_bridge_api.dart, found with the
+  // live suite, 2026-12-11; Matt: "start on … anything else you found").
+  test('a file\'s docs link the shared relay it uses, by a name it imports', () {
+    final import = RegExp(r"import '[^']*net/official_relays\.dart'(?:\s+show\s+([\w\s,]+))?;|import 'official_relays\.dart'(?:\s+show\s+([\w\s,]+))?;");
+    var linked = 0;
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      if (f.path.endsWith('net/official_relays.dart')) continue;
+      final text = f.readAsStringSync();
+      final m = import.firstMatch(text);
+      // Everything, where it is imported whole; nothing, where it isn't imported.
+      final shown = m == null ? <String>{} : (m.group(1) ?? m.group(2))?.split(',').map((x) => x.trim()).toSet();
+      for (final name in ['sharedHubFor', 'sharedHubHere', 'sharedHubAsPage']) {
+        if (!text.contains('[$name]')) continue;
+        linked++;
+        expect(shown == null || shown.contains(name), isTrue, reason: '${f.path} links [$name], which it doesn\'t import');
+      }
+    }
+    expect(linked, greaterThanOrEqualTo(3));
+  });
 }

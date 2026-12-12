@@ -21,6 +21,8 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:video_player/video_player.dart';
 
+import '../files/held_player.dart';
+import '../files/media_inside.dart';
 import 'mp4_names.dart';
 import 'mpv_property.dart';
 import 'recorder.dart';
@@ -50,6 +52,8 @@ Future<Recording?> recordingIn(String path, {required String id, String space = 
     final file = File(path);
     final tracks = await Mp4Names.tracks(path);
     if (tracks.length < 2 || tracks.first.name != 'Everyone' || tracks.any((t) => t.kind != 'soun')) return null;
+    // The voices are read out of it by the device's own decoder: never one that says they are in another file.
+    if (!(await mediaAt(path)).playable) return null;
     final people = [for (final t in tracks.skip(1)) t.name];
     // This device's own, by its name and its size: opened as it is from the list of recordings.
     final name = path.split(RegExp(r'[/\\]')).last;
@@ -387,11 +391,10 @@ class _MpvVoice implements _VoicePlayer {
 
   @override
   Future<void> open(String path) async {
-    mk.MediaKit.ensureInitialized();
-    final p = _player = mk.Player();
+    final p = _player = heldPlayer();
     // Up to twice as loud, as a fader goes (mpv's own most is 130%). Not in a browser (mpv_property.dart).
     await setMpvProperty(p, 'volume-max', '${(RecordingMix.most * 100).round()}');
-    await p.open(mk.Media(path), play: false);
+    await openHeld(p, path, play: false);
   }
 
   @override

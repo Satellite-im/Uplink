@@ -20,5 +20,10 @@ abstract class HeldSink {
   void abort();
 }
 
-/// The kind a held file is said to be: a sound or a video as itself, everything else plain bytes.
-String heldType(String mime) => RegExp(r'^(audio|video)/[a-z0-9.+-]+$').hasMatch(mime.toLowerCase()) ? mime.toLowerCase() : 'application/octet-stream';
+/// The kind a file is said to be to a player: a sound or a video as itself, everything else plain bytes. Nor a playlist,
+/// whose kinds are some of a sound's and a video's own (`audio/mpegurl`, `video/x-ms-asx`): the sender writes it, and an
+/// iPhone's player goes by it (lib/files/media_inside.dart).
+String heldType(String mime) {
+  final m = mime.toLowerCase();
+  return RegExp(r'^(audio|video)/[a-z0-9.+-]+$').hasMatch(m) && !RegExp(r'url|scpls|x-ms-(asx|w[amv]x)|realaudio|smil').hasMatch(m) ? m : 'application/octet-stream';
+}

@@ -1,7 +1,7 @@
 name: ghost_messaging
 description: "Uplink: an SMS and MMS app for Android, drawn with Glacier (Ghost.md's UI kit)."
 publish_to: 'none'
-version: 0.13.63+291
+version: 0.13.64+292
 
 environment:
   sdk: ^3.11.0
@@ -178,6 +178,9 @@ flutter:
     # Every emoji with its names, keywords and skin tones, for the app's own picker (lib/emoji_data.dart; emojibase,
     # MIT, assets/emoji/LICENSE-emojibase).
     - assets/emoji/emoji.tsv
+    # The tests' last results, for Settings › E2E & Unit Tests in developer mode (lib/ui/test_status_pane.dart), written
+    # by tool/test_status.dart.
+    - assets/dev/test_status.json
   fonts:
     - family: Inter Variable
       fonts:

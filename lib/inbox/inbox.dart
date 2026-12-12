@@ -10,6 +10,7 @@ import 'account_helper.dart';
 import 'bluesky.dart';
 import 'google_chat.dart';
 import 'helper_store.dart';
+import 'helper_watch.dart';
 import 'mastodon.dart';
 import 'merged_chats.dart';
 import 'matrix.dart';
@@ -862,12 +863,19 @@ abstract class InboxNetwork extends ChangeNotifier {
   /// Its helper is not on this computer yet and would be fetched first: switching it on downloads it.
   bool get wanting => helperName != null && state == InboxState.unavailable && HelperStore.instance.wanting(helperName!);
 
+  /// Its helper keeps ending on this device (lib/inbox/helper_watch.dart): [error] says so, signed in or not.
+  bool get troubled => false;
+
   /// The part of its helper in hand while it is being fetched, 0 to 1; null where nothing is.
   double? get fetching => helperName == null ? null : HelperStore.instance.progress(helperName!);
 
   /// Whether this device keeps anything of it from before (a sign-in, its chats): asked before its helper is fetched
   /// for a switch nobody set, so nothing is downloaded for a network never used here ([Inbox.start]).
   Future<bool> keptHere(AppState app) async => false;
+
+  /// Clears what an earlier sign-out left on this device, as the app starts, where nothing is started to do it: a network
+  /// switched off, or one that needs no helper ([Inbox.start]).
+  Future<void> clearLeft(AppState app) async {}
 
   /// Whether this plugin network is switched on (Settings › Connections › Plugins, kept per network). Official ones are
   /// always on. An unset switch reads as off; [Inbox.start] settles it once on upgrade, keeping a network already
@@ -1104,6 +1112,7 @@ class Inbox {
 
   /// Starts one network where its switch allows, and settles a switch never set.
   Future<void> _startOne(InboxNetwork n, AppState app) async {
+    await n.clearLeft(app);
     final key = 'inbox_on_${n.id}';
     // Plugins (every network) are off until switched on. 'off' never starts; 'on' starts; an
     // unset switch is an install from before plugins existed, started once to find a session it was already signed
@@ -1145,7 +1154,14 @@ class Inbox {
 
   /// Switches a plugin network off: signed out where it was signed in, and not started again until switched on.
   Future<void> disable(InboxNetwork n) async {
-    if (n.state == InboxState.ready || n.state == InboxState.signingIn) await n.signOut();
+    final store = n.listStore;
+    if (n.state == InboxState.ready || n.state == InboxState.signingIn) {
+      await n.signOut();
+    } else if (n is HelperWatch && store != null && await n.keptHere(store)) {
+      // One whose helper wouldn't start shows as signed out, and what it was signed in with is still here. Only this
+      // device's: the account's other devices keep theirs.
+      await (n is AccountHelper ? n.signOut(shared: false) : n.signOut());
+    }
     n.listStore?.set('inbox_on_${n.id}', 'off');
     n.listStore?.set(offByHandKey(n.id), 'hand');
     // What a computer fetched for it goes too: switched on again, it is fetched again.

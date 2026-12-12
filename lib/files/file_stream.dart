@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../net/crypto.dart';
 import '../net/file_seal.dart';
+import 'file_sink.dart' show heldType;
 import 'files_api.dart';
 import 'files_model.dart';
 import 'files_store.dart' show shaOfFile;
@@ -520,7 +521,7 @@ class FileStream implements StreamedMedia {
       final size = file.size;
       res.headers
         ..set(HttpHeaders.acceptRangesHeader, 'bytes')
-        ..set(HttpHeaders.contentTypeHeader, file.mime.isEmpty ? 'application/octet-stream' : file.mime)
+        ..set(HttpHeaders.contentTypeHeader, heldType(file.mime))
         ..set(HttpHeaders.cacheControlHeader, 'no-store');
       var start = 0, end = size - 1;
       final range = r.headers.value(HttpHeaders.rangeHeader);

@@ -1,0 +1,337 @@
+# Uplink's code quality, reported by CI (Matt, 2026-12-11: "code quality reports, unit tests, e2e tests, and more"). Each
+# language's own tools read the app and its parts, tool/ci/quality_report.dart puts what they said together and compares it
+# with the last run, and the run's page shows it. docs/QUALITY.md says what is measured and why, and what turns a run red.
+#
+# WHERE THIS RUNS. In InfamousVague/glyph, whose messaging/ holds each release, parts and all: Uplink's own repository
+# can't start a job (tool/lib/runners.mjs). This file is the source of glyph's .github/workflows/messaging-quality.yml;
+# copy it there whole, as it is. What it runs is in messaging/tool/ci, which comes with the release.
+#
+# WHEN. Each release, as it is pushed to glyph's main (messaging/ changed). By hand, where "accept" takes the numbers as
+# they are for the ones to hold to from now on: `gh workflow run messaging-quality.yml --repo InfamousVague/glyph -f
+# accept=true`. And a push to ci-quality-trial, for trying a change of this file.
+#
+# WHAT COMES OF IT, on the results branch (ci-status; a trial's, ci-status-trial):
+#   - status/<repository>/quality.json, for the badge of each repository;
+#   - quality/README.md, the run's page again, for anyone (a run's own is only shown to people signed in to GitHub);
+#   - quality/latest.json, the whole report, which the next run is compared with (also the run's artifact, quality);
+#   - quality/history.jsonl, each run's numbers in a line.
+#
+# A RUN IS RED when a repository has more warnings, unformatted files, missing translations or unused files than the
+# fewest it has had, or when a tool didn't run (the report then says what was not measured, and the rest stands). The
+# results are published before that is judged.
+#
+# THE TOOLS ARE PINNED: the Dart ones in tool/ci/quality/pubspec.lock, oxlint and jscpd in package-lock.json, lizard in
+# requirements.txt, the rest here. A change of one starts the comparison afresh (the first run after it can't be worse).
+name: Uplink's code quality
+
+on:
+  push:
+    branches:
+      - main
+      - ci-quality-trial
+    paths:
+      - 'messaging/**'
+      - '.github/workflows/messaging-quality.yml'
+  workflow_dispatch:
+    inputs:
+      accept:
+        description: Take today's numbers as the ones to hold to
+        type: boolean
+        default: false
+
+# One at a time for each results branch: each run is compared with the one before it.
+concurrency:
+  group: messaging-quality-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # What each tool said. Every job's is put together again in the last.
+  RAW: ${{ github.workspace }}/raw
+  # As messaging-windows.yml and messaging-linux.yml build the app, and as each go.mod asks.
+  FLUTTER: 3.47.6
+  DART: 3.13.5
+  GO: 1.26.12
+  # As native/p2p/rust-toolchain.toml says.
+  RUSTUP_TOOLCHAIN: 1.94.1
+  STATICCHECK: v0.8.2
+  # Ubuntu 24.04's own packages.
+  CPPCHECK: 2.13.0-2ubuntu3
+  SHELLCHECK: 0.9.0-1
+
+defaults:
+  run:
+    working-directory: messaging
+
+jobs:
+  # `dart analyze`, how long and tangled each function is, and what nothing uses. dart_code_linter reads the whole app
+  # to say the last, twice (with the tests and without), so the three are side by side: 7 minutes instead of 15.
+  dart:
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [analyze, names, names-app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER }}
+          channel: stable
+          cache: true
+
+      - name: Every package's dependencies
+        run: |
+          bash tool/ci/quality/unresolved.sh
+          [ "${{ matrix.what }}" = analyze ] || rm "$RAW/dart-unresolved.json"
+          cd tool/ci/quality && dart pub get --enforce-lockfile
+
+      - name: dart analyze
+        if: matrix.what == 'analyze'
+        # It ends with 1, 2 or 3 by how bad the worst thing it found is.
+        run: bash tool/ci/quality/said.sh dart-analyze.json 3 dart analyze --format=json .
+
+      - name: How long and how tangled each function is
+        if: matrix.what == 'analyze' && !cancelled()
+        run: |
+          folders=$(dart tool/ci/quality_report.dart files dart-code)
+          cd tool/ci/quality
+          dart run dart_code_linter:metrics analyze --root-folder="$GITHUB_WORKSPACE/messaging" --reporter=console \
+            --json-path="$RUNNER_TEMP/metrics.json" $folders > /dev/null
+          bash said.sh dart-functions.json 0 jq -c -f functions.jq "$RUNNER_TEMP/metrics.json"
+
+      - name: What nothing uses
+        if: matrix.what == 'names'
+        run: |
+          folders=$(dart tool/ci/quality_report.dart files dart)
+          cd tool/ci/quality
+          bash said.sh dart-unused-names.json 0 dart run dart_code_linter:metrics check-unused-code \
+            --root-folder="$GITHUB_WORKSPACE/messaging" --monorepo --analyze-public-members --no-fatal-unused --reporter=json $folders
+
+      - name: What only tests use
+        if: matrix.what == 'names-app'
+        run: |
+          folders=$(dart tool/ci/quality_report.dart files dart-code)
+          cd tool/ci/quality
+          bash said.sh dart-unused-names-app.json 0 dart run dart_code_linter:metrics check-unused-code \
+            --root-folder="$GITHUB_WORKSPACE/messaging" --monorepo --analyze-public-members --no-fatal-unused --reporter=json $folders
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: raw-dart-${{ matrix.what }}
+          path: raw
+          retention-days: 7
+
+      - name: Every tool ran
+        if: ${{ !cancelled() }}
+        run: bash tool/ci/quality/said.sh --all
+
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy -c rustfmt --no-self-update
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            messaging/native/p2p
+            messaging/native/voicefx/deepfilter
+            messaging/native/link-check
+
+      - name: clippy and rustfmt
+        run: |
+          said="$PWD/tool/ci/quality/said.sh"
+          for manifest in $(git ls-files '*Cargo.toml' | grep -vE '(^|/)(third_party|vendor)/'); do
+            crate=$(dirname "$manifest")
+            name=${crate//\//-}
+            # Warnings only, so that clippy reads to the end and 101 always means a crate that doesn't build.
+            (cd "$crate" && bash "$said" "clippy-$name.jsonl" 0 cargo clippy --locked --all-targets --message-format=json -- -W clippy::all)
+            (cd "$crate" && bash "$said" "rustfmt-$name.txt" 1 cargo fmt --check -- -l)
+          done
+          # cargo also says each file it built.
+          for f in "$RAW"/clippy-*.jsonl; do { grep '"reason":"compiler-message"' "$f" || true; } > "$f.cut"; mv "$f.cut" "$f"; done
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: raw-rust
+          path: raw
+          retention-days: 7
+
+      - name: Every tool ran
+        if: ${{ !cancelled() }}
+        run: bash tool/ci/quality/said.sh --all
+
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO }}
+          cache-dependency-path: messaging/sidecar/*/go.sum
+
+      - run: go install "honnef.co/go/tools/cmd/staticcheck@$STATICCHECK"
+
+      - name: gofmt, go vet and staticcheck
+        run: |
+          said="$PWD/tool/ci/quality/said.sh"
+          bash "$said" gofmt.txt 0 gofmt -l $(git ls-files '*.go')
+          for manifest in $(git ls-files '*go.mod'); do
+            module=$(dirname "$manifest")
+            name=${module//\//-}
+            # As tool/build-matrixsidecar.sh builds it: encryption in Go, no C.
+            tags='' cgo=1
+            [ "$module" = sidecar/matrix ] && tags=goolm cgo=0
+            (
+              cd "$module"
+              export CGO_ENABLED=$cgo
+              bash "$said" "govet-$name.txt" 0 sh -c "go vet -json -tags '$tags' ./... 2>&1"
+              # ST1005 wants an error to begin with a small letter. The helpers' errors are read by people in the app.
+              bash "$said" "staticcheck-$name.jsonl" 1 staticcheck -f json -checks inherit,-ST1005 -tags "$tags" ./...
+            )
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: raw-go
+          path: raw
+          retention-days: 7
+
+      - name: Every tool ran
+        if: ${{ !cancelled() }}
+        run: bash tool/ci/quality/said.sh --all
+
+  # JavaScript and TypeScript, C and C++, the shell; and copied code and tangled functions in everything but Dart.
+  rest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: ${{ env.DART }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --allow-downgrades "cppcheck=$CPPCHECK" "shellcheck=$SHELLCHECK"
+          cd tool/ci/quality
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install -q --no-deps --require-hashes -r requirements.txt
+          mkdir -p "$RAW"
+          for kind in js c sh code; do dart ../quality_report.dart files $kind --root ../../.. > "$RUNNER_TEMP/$kind.txt"; done
+          wc -l "$RUNNER_TEMP"/{js,c,sh,code}.txt
+
+      - name: oxlint, cppcheck and shellcheck
+        if: ${{ !cancelled() }}
+        run: |
+          said=tool/ci/quality/said.sh bin=tool/ci/quality/node_modules/.bin
+          bash $said oxlint.json 1 $bin/oxlint -c tool/ci/quality/oxlintrc.json -f json $(cat "$RUNNER_TEMP/js.txt")
+          # What cppcheck says of memory is counted and not shown: $RAW and this log can be read by anyone. All of it stays in
+          # a folder that nothing is taken from, and only what quality_report.dart cuts it down to goes on.
+          aside="$RUNNER_TEMP/aside" && mkdir -p "$aside"
+          RAW="$aside" bash $said cppcheck.xml 0 cppcheck --enable=warning,performance,portability --inline-suppr --xml --output-file=/dev/stdout \
+            --suppress=missingInclude --suppress=missingIncludeSystem --quiet -j4 $(cat "$RUNNER_TEMP/c.txt") 2> "$aside/cppcheck.err"
+          [ ! -e "$aside/cppcheck.xml.failed" ] || rm -f "$aside/cppcheck.xml"
+          bash $said cppcheck.json 0 dart tool/ci/quality_report.dart cppcheck "$aside/cppcheck.xml"
+          bash $said shellcheck.json 1 shellcheck -f json --severity=warning $(cat "$RUNNER_TEMP/sh.txt")
+
+      - name: Copied code, and how long and how tangled each function is
+        if: ${{ !cancelled() }}
+        run: |
+          said=tool/ci/quality/said.sh bin=tool/ci/quality/node_modules/.bin
+          bash $said lizard.csv 1 "$RUNNER_TEMP/python/bin/lizard" --csv $(grep -vE '\.(dart|sh)$' "$RUNNER_TEMP/code.txt")
+          # It writes jscpd-report.json itself. Given files, it names them without their folders unless asked for --absolute.
+          bash $said jscpd.txt 0 $bin/jscpd $(cat "$RUNNER_TEMP/code.txt") --min-tokens 100 --min-lines 8 --mode weak \
+            --absolute --reporters json --output "$RAW" --silent
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: raw-rest
+          path: raw
+          retention-days: 7
+
+      - name: Every tool ran
+        if: ${{ !cancelled() }}
+        run: bash tool/ci/quality/said.sh --all
+
+  # Even where a tool didn't run: the report says so, and what the others said still stands.
+  report:
+    needs: [dart, rust, go, rest]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RESULTS: ${{ github.ref_name == 'main' && 'ci-status' || 'ci-status-trial' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: ${{ env.DART }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: raw-*
+          path: raw
+          merge-multiple: true
+
+      - name: The last run's report
+        run: |
+          mkdir -p "$RUNNER_TEMP/before"
+          # 2 is "no such branch": the first run. Anything else is a branch that couldn't be asked, and a run compared with
+          # nothing would take today's numbers for the ones to hold to.
+          code=0
+          git ls-remote --exit-code origin "refs/heads/$RESULTS" || code=$?
+          [ "$code" -eq 0 ] || [ "$code" -eq 2 ] || exit 1
+          if [ "$code" -eq 0 ]; then
+            git fetch -q --depth 1 origin "+refs/heads/$RESULTS:refs/remotes/origin/$RESULTS"
+            for f in latest.json history.jsonl; do
+              if git cat-file -e "refs/remotes/origin/$RESULTS:quality/$f" 2>/dev/null; then
+                git show "refs/remotes/origin/$RESULTS:quality/$f" > "$RUNNER_TEMP/before/$f"
+              fi
+            done
+          fi
+          ls -la "$RUNNER_TEMP/before"
+
+      - name: The report
+        run: |
+          # With the pins' own versions, what a run must be made with to be compared with this one.
+          tools="Flutter $FLUTTER, Rust $RUSTUP_TOOLCHAIN, Go $GO, staticcheck $STATICCHECK, cppcheck $CPPCHECK, shellcheck $SHELLCHECK"
+          dart tool/ci/quality_report.dart report --raw "$RAW" --out "$RUNNER_TEMP/out" --summary "$GITHUB_STEP_SUMMARY" \
+            --before "$RUNNER_TEMP/before/latest.json" --history "$RUNNER_TEMP/before/history.jsonl" \
+            --accept "${{ inputs.accept || false }}" --tools "$tools" \
+            --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          cp "$RUNNER_TEMP/out/quality/latest.json" "$RUNNER_TEMP/quality.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quality
+          path: ${{ runner.temp }}/quality.json
+
+      - name: Publish
+        run: bash tool/ci/quality/publish.sh "$RUNNER_TEMP/out" "Uplink's code quality $(grep -oP '^version:\s*\K[^+\s]+' pubspec.yaml)"
+
+      - name: Nothing is worse than it has been
+        run: dart tool/ci/quality_report.dart gate --report "$RUNNER_TEMP/out/quality/latest.json"

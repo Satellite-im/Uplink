@@ -1,0 +1,18 @@
+{
+  "about": "Findings somebody looked into and found not to matter, by the id tool/ci/security.mjs gives each in its private report, until the day they are looked at again. This file is public: why is kept with the private reports, never here. A secret is accepted only once it has been changed everywhere it was used, when all that is left of it is the public history.",
+  "accepted": [
+    { "id": "1329534f2cc2b9a4", "until": "2027-06-11" },
+    { "id": "bea6c8133f3f98d2", "until": "2027-06-11" },
+    { "id": "c86aaa8f2a8d0f7a", "until": "2027-06-11" },
+    { "id": "236734690b957b4e", "until": "2027-06-11" },
+    { "id": "e3f737be49071f12", "until": "2027-06-11" },
+    { "id": "82311d691ea5b22f", "until": "2027-06-11" },
+    { "id": "5caefcebe2d81c26", "until": "2027-06-11" },
+    { "id": "a0533c1972ce2232", "until": "2027-06-11" },
+    { "id": "6b9b97e4728423d0", "until": "2027-06-11" },
+    { "id": "c9964a58f4c5028f", "until": "2027-06-11" },
+    { "id": "28a721933f3deb99", "until": "2027-06-11" },
+    { "id": "252458401928a6e5", "until": "2027-06-11" },
+    { "id": "aef4b40e3c3079da", "until": "2027-06-11" }
+  ]
+}

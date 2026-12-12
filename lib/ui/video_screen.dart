@@ -16,6 +16,7 @@ import '../backgrounds.dart' show strongFill;
 import '../files/file_platform.dart';
 import '../files/received_file.dart' show markFromInternet;
 import '../files/file_stream.dart' show StreamedMedia;
+import '../files/media_inside.dart' show NotPlayable;
 import '../kit/settings_type.dart';
 import 'common.dart';
 import 'dialup/bevel.dart';
@@ -115,6 +116,10 @@ class _VideoScreenState extends State<VideoScreen> {
   String? _path;
   String? _problem;
   String? _problemWhy;
+
+  /// It leads to other files or addresses (lib/files/media_inside.dart): not offered to another app, which might go and
+  /// fetch them.
+  bool _leads = false;
   bool _controls = true;
   bool _muted = false;
   double _volume = 1;
@@ -229,7 +234,8 @@ class _VideoScreenState extends State<VideoScreen> {
     debugPrint('video: $why${loading == null ? '' : ' ($loading)'}');
     setState(() {
       _problem = loading != null ? 'This video couldn\'t be loaded.' : 'This video can\'t be played here.';
-      _problemWhy = loading ?? 'This ${_desk ? 'computer' : 'phone'} can\'t read what\'s inside it. Another app may.';
+      _leads = loading == null && why == NotPlayable.leads;
+      _problemWhy = loading ?? (_leads ? 'It isn\'t a video inside: it leads to other files or addresses.' : 'This ${_desk ? 'computer' : 'phone'} can\'t read what\'s inside it. Another app may.');
       _controls = true;
     });
   }
@@ -612,7 +618,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   onDoubleTap: () => _skip(_skippedRight),
                   child: _problem != null
                       ? Center(
-                          child: _Problem(look: look, words: _problem!, why: _problemWhy, getting: _getting, onOpen: (_path != null || widget.stream != null) && !PlatformInfo.isIOS ? _openElsewhere : null),
+                          child: _Problem(look: look, words: _problem!, why: _problemWhy, getting: _getting, onOpen: (_path != null || widget.stream != null) && !_leads && !PlatformInfo.isIOS ? _openElsewhere : null),
                         )
                       : !ready
                           // Its picture under the spinner until the video is ready: the screen is there at once.

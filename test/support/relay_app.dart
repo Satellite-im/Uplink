@@ -135,8 +135,9 @@ class RelayApp implements PeerBook, BuddiesPort, BuddiesAcross {
   }
 
   /// Moves to another relay, as Settings › Routes does (Net.setHub): the next home record is made and given to the
-  /// relay being left, then the route is made again for the new one.
-  Future<void> moveTo(MemoryHub to) async {
+  /// relay being left, then the route is made again for the new one. [between], where given, is waited for once the
+  /// relay being left has been left and before the new one is signed in to: what friends do in the moments between.
+  Future<void> moveTo(MemoryHub to, {Future<void> Function()? between}) async {
     await homes.moveTo(to.url);
     await Future<void>.delayed(const Duration(milliseconds: 10));
     await hub.stop();
@@ -145,6 +146,7 @@ class RelayApp implements PeerBook, BuddiesPort, BuddiesAcross {
     }
     _subs.clear();
     await board?.dispose();
+    await between?.call();
     _use(to);
     await hub.start();
     await until(() => hub.state.value == CarrierState.up, '$name never signed in to the new relay');

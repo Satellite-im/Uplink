@@ -37,6 +37,17 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.64** (2026-12-12). Matt: "Yes to all", of what the second audit left, and "Yes, release it". Carries: a
+  device taken off the account letting go of its keys, its wallet and My files at once (c220bd05 to 46fe0b12), the
+  sentence for a lost one and starting over that survives being stopped part way (3fada16e, dfb6ae8f, 53f20d56); a video
+  or a sound looked into before any player has it (41250566, 00a7ebd4, b2ddbac5); the second audits of the encryption
+  (3ad7f364, 1727016f; uplink-crypto 2142aa4), the bridges (15f9b65c, 61f4044d, 73bebab6, 3b3faa15) and the Rust core
+  (eecad41f); the account's synced copy not believed lost (8da4c659, b8848d7e); author signatures in spaces (10d789ee,
+  74ecd594) and fewer redraws there (4b6549a2); nameplates still until pointed at (9a18e851); Settings › E2E & Unit
+  Tests in developer mode (f132fd78); and CI's scripts (f405507e). Each security fix was checked by another session. Not
+  tried before it went out: a phone, a Windows or a Linux computer; voice messages on the last two play through changed
+  code.
+
 - **Uplink 0.13.63** (2026-12-12). Matt, of what the second audit found: "Fix now, release 0.13.63" and "Add it to
   0.13.63". A program sent in a network's chat is shown in its folder and not opened, and files brought down from a
   network are marked as from the internet (6d2c07dc); a username is put on Monad, or let go there, only where it is this

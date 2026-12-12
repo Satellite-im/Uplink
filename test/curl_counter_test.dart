@@ -247,6 +247,45 @@ void main() {
     expect(await fresh.curlKept(strict: true).timeout(wait), {'v': 1, 'entries': discord});
   });
 
+  test('"nothing is kept", from the relay a numbered copy was seen at, is not believed, and nothing is written over it', () async {
+    final (me, store, _, hub) = await device();
+    await me.curlKeep({'v': 1, 'entries': discord, 'plugins': {'kept': true}}).timeout(wait);
+    expect(seen(store), 1);
+    expect(store.choice(Me.curlSeenAtName(key), ''), 'ws://127.0.0.1:$port/hub');
+
+    // The relay's slot emptied, past Me: what a relay answering "none" looks like.
+    expect(hub().sayHandles({'dir': 'curl-keep', 'blob': ''}), isTrue);
+    expect(me.curlLost.value, isFalse);
+    expect(await me.curlKept().timeout(wait), isNull);
+    expect(me.curlLost.value, isTrue, reason: 'what Settings › Plugins says, since the writers fail quietly');
+    await expectLater(me.curlKept(strict: true).timeout(wait), throwsA(isA<MeError>()));
+
+    // None of the writers makes a blob anew in its place.
+    final sync = CurlSync.forTest(networks: () => const [], me: () => me)..app = AppState();
+    addTearDown(() => sync.app = null);
+    await sync.share('slack', {'d': 'dee'}).timeout(const Duration(seconds: 10));
+    me.setProfile(bio: 'hello');
+    await me.syncOwnWords().timeout(const Duration(seconds: 10));
+    final host = _Host(me);
+    await PluginSync(host: host).sync();
+    expect(host.kept_, 0);
+    final (reader, _, _, _) = await device();
+    expect(await reader.curlKept(strict: true).timeout(wait), isNull, reason: 'a device that has seen nothing reads none, and nothing was written');
+  });
+
+  test('on a relay moved to, where this device has seen no copy, nothing kept is nothing kept', () async {
+    // This relay keeps nothing; the copy this device saw was at another.
+    final (again, againStore, _, _) = await device();
+    againStore.set(Me.curlSeenName(key), '1');
+    againStore.set(Me.curlSeenAtName(key), 'wss://elsewhere.example/hub');
+    expect(await again.curlKept(strict: true).timeout(wait), isNull);
+    expect(again.curlLost.value, isFalse);
+    await again.curlKeep({'v': 1, 'entries': discord}).timeout(wait);
+    // Written above what it saw, and this relay is now the one.
+    expect((await again.curlKept(strict: true).timeout(wait))!['n'], 2);
+    expect(againStore.choice(Me.curlSeenAtName(key), ''), 'ws://127.0.0.1:$port/hub');
+  });
+
   test('two devices that write one after the other from the same reading leave the same counter, and both read what is left', () async {
     final (a, aStore, aBack, _) = await device();
     await a.curlKeep({'v': 1, 'entries': const <String, Object?>{}}).timeout(wait);

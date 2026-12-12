@@ -17,25 +17,31 @@ async fn strangers_link(from: &Endpoint, host: &Dev, hint: &Hint) -> (Connection
 
 /// M1 (fixed): one endpoint, with one key at one address, took all 128 places there are for strangers' links, and the
 /// next stranger was told the node was busy. One address has sixteen now, whatever keys are used there: the next from
-/// it is told so, a stranger at another address still gets in, and a link let go gives its place back.
+/// it is told so, a stranger at another address still gets in, and a link let go gives its place back. Each caller sends
+/// from one address only: on a machine with two, one that dialled 127.0.0.1 sometimes sent from the other, where there
+/// were places left, and about one run in six failed (the second audit's R1).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn audit_one_address_has_sixteen_strangers_links_and_no_more() {
     let mut host = hosting(201, None, vec![]).await;
     let elsewhere = said(&mut host).await;
     let hint = Hint { helper: None, addresses: vec![format!("127.0.0.1:{}", port_of(&elsewhere))] };
-    let (one, two) = (by_hand(202).await, by_hand(207).await);
+    let (one, two) = (by_hand_from(202, Ipv4Addr::LOCALHOST).await, by_hand_from(207, Ipv4Addr::LOCALHOST).await);
     let mut held = Vec::new();
     for n in 0..16 {
         held.push(strangers_link(if n % 2 == 0 { &one } else { &two }, &host, &hint).await);
     }
     // The seventeenth from that address, with a key of its own: no place.
     let mut other = Dev::new(203);
-    other.up().await;
+    let config = other.config();
+    other.node.start_with(config, TestSetup { from: Some(Ipv4Addr::LOCALHOST), ..TestSetup::default() });
+    other.came_up().await;
     let (why, message) = other.open(1, host.id, 1, &hint).await.expect_err("a seventeenth link from one address was taken");
     assert_eq!(why, OpenError::Unreachable);
     assert_eq!(message, "It has all the links it takes.");
     // From another address (this machine's own on its network) there is one.
-    let away = by_hand(208).await;
+    let there: SocketAddr = elsewhere.addresses[0].parse().unwrap();
+    let IpAddr::V4(there) = there.ip() else { panic!("{there} is no IPv4 address") };
+    let away = by_hand_from(208, there).await;
     let _kept = strangers_link(&away, &host, &elsewhere).await;
     // One of the sixteen lets go: its place is there for the next.
     let (conn, ..) = held.pop().unwrap();

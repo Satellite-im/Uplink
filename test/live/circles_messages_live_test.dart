@@ -11,8 +11,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/circles/circles.dart';
+import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
 import 'package:ghost_messaging/voice/roles.dart';
+import 'package:ghost_messaging/voice/space_seals.dart';
 
 import 'circles_live_kit.dart';
 import 'live_kit.dart';
@@ -154,6 +156,63 @@ void main() {
       expect(r.roster.canManage(maya.id), isFalse, reason: '${r.name}: a member made herself an admin');
     }
   }, skip: unlessLive, timeout: const Timeout(Duration(minutes: 3)));
+
+  // Matt, 2026-12-11: "start on the per-message author signatures". Since 0.13.61 (0aed7901) a history answer was taken
+  // only for its sender's own words, so what the relay hadn't kept of anyone else's was lost to a newcomer. Signed by
+  // their writers, a device hands them on, and a forged one is still not taken.
+  test('a latecomer gets another member\'s signed words, which no relay kept, from a device\'s history; and can\'t be fed a forged one', () async {
+    final [owner, maya, sam] = await Person.all([('ams', 'Owner'), ('bom', 'Maya'), ('sao', 'Sam')]);
+    final c = (await owner.circles.make(name: fresh('e2e signed history circle')))!;
+    await owner.inRoom(c);
+    maya.acceptInvite(owner.held(c), by: 'Owner');
+    sam.acceptInvite(owner.held(c), by: 'Owner');
+    final o = await owner.chat(c), m = await maya.chat(c), s = await sam.chat(c);
+
+    // Maya's words as her app signs them, said live and kept by no relay (as if its month were past, or the circle's
+    // key changed since): only a device can hand them on. And one her app says itself, kept, signed as every one now is.
+    final unkept = fresh('Maya, kept by no relay');
+    final frame = {'id': NetCrypto.hex(NetCrypto.randomBytes(8)), 'x': unkept, 'at': DateTime.now().millisecondsSinceEpoch, 'n': 'Maya'};
+    final hash = SpaceSeals.wordsHash(unkept, const []);
+    final seal = SpaceSeals.pack(maya.signer.publicKey, await maya.signer.sign(SpaceSeals.messageBytes(m.channel.chatRoom, maya.id, frame, hash)));
+    maya.forge(m, {'t': 'msg', ...frame, 'sl': seal}, keep: false);
+    final kept = fresh('Maya, kept');
+    expect(m.send(kept), isTrue);
+    for (final r in [o, s]) {
+      await heard(r, unkept);
+      await heard(r, kept);
+      await until(() => r.messages.where((x) => x.from == maya.id).every((x) => x.handable), () => '${r.name} holds Maya\'s unsigned', within: across);
+    }
+    expect(SpaceSeals.signer(o.messages.firstWhere((x) => x.text == kept).seal), maya.id, reason: 'the app signs what it says');
+
+    // Maya goes. Lee comes in later, on another relay: from those online, Maya's unkept words, by her signature.
+    await maya.hub.stop();
+    final lee = await Person.up('mex', 'Lee');
+    lee.acceptInvite(owner.held(c), by: 'Owner');
+    final l = await lee.chat(c);
+    final got = await timed('Lee (mex) has Maya\'s unkept words from a device', () => heard(l, unkept));
+    expect((got.from, SpaceSeals.signer(got.seal)), (maya.id, maya.id));
+    await heard(l, kept);
+
+    // Sam's changed app hands Lee a history of its own: the owner's name on words he never said; Maya's seal on other
+    // words, as another message and as an edit of hers; and his own words, which come as ever.
+    final forged = fresh('the owner, forged'), changed = fresh('Maya, changed'), his = fresh('Sam, his own');
+    final now = DateTime.now().millisecondsSinceEpoch;
+    sam.forge(s, {'t': 'hist', 'to': lee.id, 'm': [
+      HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: owner.id, name: 'Owner', text: forged, at: now).toStored(),
+      {...frame, 'id': NetCrypto.hex(NetCrypto.randomBytes(8)), 'x': changed, 'f': maya.id, 'sl': seal},
+      {...frame, 'x': changed, 'ed': now, 'f': maya.id, 'sl': seal, 'sh': SpaceSeals.packHash(hash), 'se': seal},
+      HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: sam.id, name: 'Sam', text: his, at: now).toStored(),
+    ]}, keep: false);
+    await heard(l, his);
+    // His next word heard live, what he said before it has been too.
+    final after = fresh('Sam, after');
+    expect(s.send(after), isTrue);
+    await heard(l, after);
+    await grace();
+    expect(words(l), isNot(contains(forged)), reason: 'the owner\'s words, forged in a history answer');
+    expect(words(l), isNot(contains(changed)), reason: 'Maya\'s seal on words she didn\'t sign');
+    expect(l.messages.firstWhere((x) => x.id == got.id).text, unkept);
+  }, skip: unlessLive, timeout: const Timeout(Duration(minutes: 4)));
 
   test('who is here, in the circle and its chat, across relays; a newcomer told of, welcomed and greeted, and their going seen', () async {
     final [owner, maya] = await Person.all([('fra', 'Owner'), ('syd', 'Maya')]);

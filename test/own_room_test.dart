@@ -761,6 +761,8 @@ void main() {
     late NetKeys keys;
     late Uint8List mine;
     late Map<String, String> secrets;
+    // Where set, a secret is read only once this completes: a read under way.
+    Completer<void>? readHeld;
     final relays = <({HttpServer server, Hub hub, String url})>[];
     final stops = <Future<void> Function()>[];
 
@@ -827,12 +829,15 @@ void main() {
             value.isEmpty ? secrets.remove('${a['name']}') : secrets['${a['name']}'] = value;
             return null;
           case 'secretRead':
-            return secrets['${a['name']}'];
+            final was = secrets['${a['name']}'];
+            await readHeld?.future;
+            return was;
         }
         return null;
       });
     });
     tearDown(() async {
+      readHeld = null;
       for (final stop in stops) {
         await stop();
       }
@@ -844,6 +849,82 @@ void main() {
       }
       relays.clear();
       HubCarrier.device = '';
+    });
+
+    group('out of the account (removed from another device, or signed out: Net.forgetMine)', () {
+      test('its own room is left at once, nothing more comes from the account\'s other devices or goes to them, and what was kept to send them again is let go of', () async {
+        final r = await relay();
+        await startOn(r.url);
+        await _until(() => Net.instance.own?.joined ?? false, 'the app never came into the account\'s own room');
+        final desk = await computer(r.url);
+        final got = <Received>[];
+        Net.instance.listen(got.add);
+        addTearDown(() => Net.instance.unlisten(got.add));
+        // While it is the account's: what the computer says comes, by the relay and by the room.
+        await desk.board.send(desk.me, Envelope(kind: 'mine', body: {'t': 'before'}), only: const {OwnRoom.liveId});
+        await _until(() => got.any((x) => x.envelope.body['t'] == 'before'), 'the copy never came while it was the account\'s');
+        final board = Net.instance.board!;
+        // Something to the account that is not answered yet is kept to go again.
+        // (By a route there is none of, so nothing of the test's answers it.)
+        unawaited(board.send(Peer(id: keys.id, key: mine), Envelope(kind: 'mine', body: {'t': 'unanswered'}), only: const {'none'}).then((_) {}, onError: (_) {}));
+        await _until(() => board.unanswered > 0, 'nothing was kept to send again');
+
+        // Out of the account. The secret is still there to be read: the key must go all the same, and stay gone.
+        Net.instance.forgetMine();
+        expect(Net.instance.own, isNull, reason: 'the room is let go of in the same turn');
+        expect([board.carrier(OwnRoom.keptId), board.carrier(OwnRoom.liveId)], [isNull, isNull]);
+        expect(Net.instance.byId(keys.id), isNull);
+        expect(await Net.instance.mine(), isNull, reason: 'not read again while no account is signed in');
+        expect(Net.instance.own, isNull);
+        expect(board.unanswered, 0, reason: 'nothing waits to be sent as the account');
+        final d = await Net.instance.sendMine(Envelope(kind: 'mine', body: {'t': 'after'}), room: 'kept');
+        expect(d.sent, isFalse);
+
+        // What the account's computer says now, by the relay and by the room, reaches no one here.
+        final had = got.length;
+        await desk.board.send(desk.me, Envelope(kind: 'mine', body: {'t': 'by the relay'}, ack: false), only: {'hub'});
+        await desk.board.send(desk.me, Envelope(kind: 'mine', body: {'t': 'by the room'}, ack: false), only: const {OwnRoom.liveId});
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        expect(got.length, had, reason: 'nothing more is received as the account');
+        expect(desk.got.where((x) => x.envelope.body['t'] == 'after'), isEmpty);
+      });
+
+      test('a read of the key under way as it leaves does not bring it back', () async {
+        final r = await relay();
+        await startOn(r.url);
+        await _until(() => Net.instance.own?.joined ?? false, 'the app never came into the account\'s own room');
+        // A read begun while the secret is still there, and not finished.
+        final held = readHeld = Completer<void>();
+        final reading = Net.instance.rereadMine();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        Net.instance.forgetMine();
+        // The read finishes with what was there when it began; only then is the secret itself deleted.
+        held.complete();
+        readHeld = null;
+        await reading;
+        secrets.remove(Me.mineSecret);
+        expect(await Net.instance.mine(), isNull);
+        expect(Net.instance.byId(keys.id), isNull);
+        expect(Net.instance.own, isNull);
+      });
+
+      test('a key handed over after, or the routes set up again with an account signed in, is read as ever', () async {
+        final r = await relay();
+        await startOn(r.url);
+        await _until(() => Net.instance.own?.joined ?? false, 'the app never came into the account\'s own room');
+        Net.instance.forgetMine();
+        expect(await Net.instance.mine(), isNull);
+        // A computer its phone hands the account's key again (lib/desktop/main.dart): read, and the room joined.
+        await Net.instance.rereadMine();
+        expect((await Net.instance.mine())?.key, mine);
+        await _until(() => Net.instance.own?.joined ?? false, 'the room was not joined again with the key handed over');
+        // And an ordinary start.
+        Net.instance.forgetMine();
+        await Net.instance.shutdown();
+        await startOn(r.url);
+        expect((await Net.instance.mine())?.key, mine);
+        await _until(() => Net.instance.own?.joined ?? false, 'the room was not joined at an ordinary start');
+      });
     });
 
     test('an account signed in to here is in its own room once the relay is reached; what its other device puts there comes to whoever listens, with the device that sent it', () async {
@@ -895,8 +976,15 @@ void main() {
       // The relay hands what the room kept as the app signs in, and says when it has all been handed (Buddies waits
       // for it before asking the account's other devices again).
       await _until(() => !own.handingOver, 'the room never finished handing over');
-      Net.instance.hub!.redial('the way out changed');
-      await _until(() => own.handingOver, 'signed in again, the room was never said to be handing over');
+      // Looked at as the sign-in is told, not every few milliseconds: on a quick machine the room has handed over a
+      // little or nothing between two looks (Linux in CI, 2026-12-11).
+      final hub = Net.instance.hub!;
+      var handing = false;
+      void look() => handing = handing || (hub.state.value == CarrierState.up && own.handingOver);
+      hub.state.addListener(look);
+      addTearDown(() => hub.state.removeListener(look));
+      hub.redial('the way out changed');
+      await _until(() => handing, 'signed in again, the room was never said to be handing over');
       await _until(() => own.joined && !own.handingOver, 'the room never finished handing over again');
       // The account's computer hears it by the room alone, as one on another relay does, and says it is here.
       final desk = await computer(r.url, roomOnly: true);

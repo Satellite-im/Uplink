@@ -378,10 +378,14 @@ void main() {
       expect(files.media.single.name, 'tickets.pdf');
 
       merged.wantFile(picture.media.single.fileId);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // Until it is written, however long the machine's disk takes: 50 ms was too short on a busy Linux runner in CI
+      // (2026-12-11).
+      String? path() => merged.messagesOf(p).firstWhere((m) => m.id == picture.id).media.single.path;
+      for (var i = 0; i < 800 && path() == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(path(), isNotNull, reason: 'drawn once it is on this device');
       expect(read, [987650055]);
-      final again = merged.messagesOf(p).firstWhere((m) => m.id == picture.id);
-      expect(again.media.single.path, isNotNull, reason: 'drawn once it is on this device');
     });
   });
 

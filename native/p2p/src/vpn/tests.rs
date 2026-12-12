@@ -589,7 +589,7 @@ fn a_start_that_cannot_be_made_says_why() {
     assert_eq!(start("nothing", USER), Err(BAD_CONFIG));
     assert!(problem().contains("not understood"));
     assert_eq!(start(&GOOD.replace("node.example.com", "nowhere.invalid"), USER), Err(NO_ENDPOINT));
-    assert!(problem().contains("nowhere.invalid"), "{}", problem());
+    assert!(problem().contains("could not be found"), "{}", problem());
     assert_eq!(state(), OFF);
     assert_eq!(stats(), None);
 }
@@ -597,16 +597,40 @@ fn a_start_that_cannot_be_made_says_why() {
 // ---------------------------------------------------------------------------------------------------------------------
 // The audit of 2026-12-11.
 
-/// I-V1: a line that is no `name = value` and stands before any section was said back in the problem, which the app
-/// shows: with a key on it, that was the key (lower-cased), whose own padding is the one `=` the line has.
+/// I-V1, and I2 of the second audit: a problem never says back what the configuration held. A line before any section
+/// was said back, and so were a section and a key on one line (its line break lost) and whatever stood where an
+/// address, an endpoint, an MTU or a keepalive goes; any of them can be a key.
 #[test]
 fn audit_a_problem_never_says_a_key_back() {
     let key = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWY=";
+    let said = |text: &str, says: &str| {
+        let problem = parse(text).unwrap_err();
+        assert!(problem.contains(says), "{text:?} said {problem:?}");
+        assert!(!problem.to_ascii_lowercase().contains(&key[..8].to_ascii_lowercase()), "the problem says the key: {problem}");
+    };
     for line in [format!("PrivateKey: {key}"), format!("PrivateKey {key}"), format!("PresharedKey: {key}")] {
-        let problem = parse(&format!("{line}\n{GOOD}")).unwrap_err();
-        assert!(problem.contains("before any section"), "{problem}");
-        assert!(!problem.to_ascii_lowercase().contains(&key[..43].to_ascii_lowercase()), "the problem says the key: {problem}");
+        said(&format!("{line}\n{GOOD}"), "line 1: a setting before any section");
     }
+    said(&format!("[Interface] PrivateKey = {key}\n"), "line 1: no such section");
+    said(&format!("[Interface]\n{}\n", &key[..43]), "line 2: not a `name = value`");
+    said(&format!("[Interface]\nPrivateKey = {key}{key}\n"), "line 2: PrivateKey: not base64");
+    for (setting, says) in [
+        ("Address", "line 2: Address: not an address"),
+        ("MTU", "line 2: MTU: not one from 576 to 9000"),
+    ] {
+        said(&format!("[Interface]\n{setting} = {key}\n"), says);
+    }
+    for (setting, says) in [
+        ("Endpoint", "line 2: Endpoint: not host:port"),
+        ("PersistentKeepalive", "line 2: PersistentKeepalive: not a number of seconds"),
+    ] {
+        said(&format!("[Peer]\n{setting} = {key}\n"), says);
+    }
+    // One that reads as an endpoint, and whose host is then not found.
+    let config = parse(&GOOD.replace("node.example.com:51820", &format!("{key}:51820"))).unwrap();
+    let problem = resolve_endpoint(&config).unwrap_err();
+    assert!(problem.contains("could not be found"), "{problem}");
+    assert!(!problem.contains(&key[..8]), "the problem says the key: {problem}");
 }
 
 /// I-V2: the username is compared whole, whatever it shares with the one that is taken.

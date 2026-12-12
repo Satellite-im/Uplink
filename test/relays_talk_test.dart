@@ -254,6 +254,58 @@ void main() {
     expect(maya.texts.map((t) => t.text), ['are you there', 'found you']);
   });
 
+  // A relay takes what another relay passes it for someone only where they have signed in there or given it their own
+  // record there (relay/lib/federation.dart, `_knows`). The record naming the new relay went to the relay being left,
+  // and on to friends, before the app had signed in there: what a friend wrote in the moments between was refused twice,
+  // and their app said "their relay would not take it" until it sent it again (found with the live suite on Uplink's
+  // relays, 2026-12-11; Matt: "start on … anything else you found"). Homes.moveTo signs in at the new relay first.
+  test('moving: what friends write before the app has signed in at the new relay is kept there for it, not refused', () async {
+    final (alex, maya) = await friends();
+    // Bea is on the relay Maya leaves, Alex on a third.
+    final bea = await app('bea', b);
+    await bea.buddies.add('maya');
+    await until(() => maya.buddies.requests.any((r) => r.id == bea.id), 'Bea\'s request never reached Maya');
+    await maya.buddies.accept(maya.buddies.requests.firstWhere((r) => r.id == bea.id));
+    await until(() => bea.buddies.friends.isNotEmpty, 'Maya\'s yes never reached Bea');
+    final c = net.relay('c.test');
+    final sent = <Delivery>[];
+    await maya.moveTo(c, between: () async {
+      // Maya has left b and not signed in at c. The relay she left holds her new record, which names c; Alex's app has
+      // heard it (a friend at a time) and given it his relay, as it does.
+      final now = maya.homes.mine!;
+      expect([now.h, net.feds[b.url]!.homes.of(maya.id)!.n], [['wss://c.test/hub'], now.n]);
+      alex.homes.give(now.toJson());
+      await until(() => net.feds[a.url]!.homes.of(maya.id)?.n == now.n, 'Alex\'s relay never took her new record');
+      sent.add(await alex.write(maya, 'from a'));
+      sent.add(await bea.write(maya, 'from b'));
+      expect([alex.hub.refusedWhy[maya.id], bea.hub.refusedWhy[maya.id]], [null, null], reason: 'her new relay refused what was passed it for her');
+      expect(sent.map((d) => (d.sent, d.handed)), everyElement((true, Handed.held)), reason: 'kept for her on her new relay, as for anyone away');
+    });
+    await until(() => maya.texts.length == 2, 'what they wrote never reached her: ${maya.texts}');
+    expect(maya.texts.map((t) => t.text).toSet(), {'from a', 'from b'});
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test('moving: what the new relay was keeping for the account reaches the app once, though a connection made to sign in '
+      'there first was handed it', () async {
+    final maya = await app('maya', b);
+    final c = net.relay('c.test');
+    final cy = await app('cy', c);
+    final heard = <String>[];
+    final sub = maya.greetings.listen((g) => heard.add(g.from));
+    addTearDown(sub.cancel);
+    // Kept at c for Maya, who has never been there: a greeting from someone on it.
+    final d = await cy.board!.send(Peer(id: maya.id), Envelope(kind: 'hello', body: {'buddy': 'ask', 'k': base64Encode(cy.keys.public)}), sealed: false, only: const {'hub'});
+    expect([d.sent, d.handed], [true, Handed.held]);
+    await maya.moveTo(c, between: () async {
+      // Handed to the connection that signed in at c first, and taken by her app as its own route had brought it.
+      await until(() => heard.contains(cy.id), 'what c was keeping for her never reached her app before she signed in there');
+      expect(c.hub.heldFor(maya.id), 0);
+    });
+    // Signed in at c for good (moveTo waits for it): nothing is handed over again.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(heard.where((x) => x == cy.id), hasLength(1), reason: 'once, not again as she signed in there');
+  });
+
   test('a record asked for while a move is under way, or just after it on the relay being left, doesn\'t take the move back', () async {
     final alex = await app('alex', a);
     // The connection came back during the move, say, or anything else asked for a record meanwhile: it waits for the

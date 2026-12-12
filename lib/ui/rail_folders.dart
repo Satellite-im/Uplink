@@ -5,13 +5,16 @@ part of 'nav_rail.dart';
 
 /// A circle or a workspace as the folders and the drags see it: its name, face, whether it is open, and its counts.
 class _Thing {
-  const _Thing({required this.name, required this.open, required this.unread, required this.mentions, required this.menu, this.circle, this.workspace});
+  const _Thing({required this.name, required this.open, required this.menu, this.circle, this.workspace});
   final String name;
   final bool open;
-  final int unread, mentions;
   final VoidCallback menu;
   final Circle? circle;
   final RailWorkspace? workspace;
+
+  /// As they are now: a circle's change with every message in it, and the rail isn't made again for one.
+  int get unread => circle == null ? workspace!.unread : Circles.instance.unread(circle!);
+  int get mentions => circle == null ? workspace!.mentions : Circles.instance.mentions(circle!);
 }
 
 /// A thing's face alone: a circle's round, a workspace's rounded square.
@@ -317,8 +320,14 @@ class _FolderRing extends StatelessWidget {
   /// The folder's own name, or its things' names where it has none.
   String get name => folder.name.isNotEmpty ? folder.name : things.map((th) => th.name).join(', ');
 
+  int get _unread => things.fold(0, (n, th) => n + th.unread);
+  int get _mentions => things.fold(0, (n, th) => n + th.mentions);
+
+  /// Its counts are its own to follow, as a circle's ring's are.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Watched(listenable: Voice.instance, of: () => [_unread, _mentions], builder: _ring);
+
+  Widget _ring(BuildContext context) {
     final t = context.tokens;
     final ring = t.len('app-rail-ring');
     final fast = t.duration('glacier-duration-fast');
@@ -326,7 +335,7 @@ class _FolderRing extends StatelessWidget {
     const gap = _CircleRing.gap, halo = _CircleRing.halo;
     final side = ring + (gap + halo) * 2;
     final open = folder.open;
-    final unread = things.fold(0, (n, th) => n + th.unread), mentions = things.fold(0, (n, th) => n + th.mentions);
+    final unread = _unread, mentions = _mentions;
     final holds = !open && things.any((th) => th.open);
     final n = mentions > 0 ? mentions : unread;
     final label = '$name, ${'Folder'.t}${unread > 0 ? ', $unread unread' : ''}${open ? ', open' : ''}';

@@ -7,8 +7,9 @@ import 'tunnel/tunnel.dart' show Tunnel;
 
 /// [dialHub] where there is dart:io (a phone, a computer, the tests): its WebSocket, given as long to connect as the
 /// way there takes ([Tunnel.dialWithin]: ten seconds; through Tor, as long as Tor itself is given, since a relay's
-/// onion address reached cold often takes more than ten) and pinged every 25 once it has, so one that died without
-/// saying so is found out. One given up on that connects after all is closed, not left open and never signed in on.
+/// onion address reached cold often takes more than ten; through the VPN, as long as its proxy is) and pinged every 25
+/// once it has, so one that died without saying so is found out. One given up on that connects after all is closed,
+/// not left open and never signed in on.
 ///
 /// Over [client] where one is given (a test's, made under the HttpOverrides it put in); over dart:io's own for
 /// WebSockets where not, which it makes once, at the first WebSocket, under the HttpOverrides in force then: the app's
@@ -27,6 +28,9 @@ Future<HubLink> dialHub(String url, {HttpClient? client}) async {
   ws.pingInterval = const Duration(seconds: 25);
   return _WebSocketLink(ws);
 }
+
+/// [dialGiven] here: [direct], or as much longer as the way to [url]'s host is given ([Tunnel.dialWithin]).
+Duration dialGiven(String url, Duration direct) => Tunnel.instance.dialWithin(Uri.tryParse(url)?.host ?? '', direct: direct);
 
 /// [dialProblem] here: a socket's or a WebSocket's own message, without the address and the numbers put around it.
 String dialProblem(Object error) => error is SocketException ? error.message.isEmpty ? '$error' : error.message : error is WebSocketException ? error.message : '$error';

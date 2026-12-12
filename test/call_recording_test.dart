@@ -176,6 +176,11 @@ void main() {
       film.writeAsBytesSync(bytes);
       expect((await Mp4Names.tracks(film.path)).last.kind, 'vide');
       expect(await recordingIn(film.path, id: 'b'), isNull, reason: 'one with a picture plays in the player, which shows it');
+      // One that says its sounds are in another film: not given to the device's decoder (lib/files/media_inside.dart).
+      final lent = mp4('lent.mp4', [_trak(1, at), _trak(2, at + 50), _box('rmra', [Uint8List(8)])]);
+      await Mp4Names.apply(lent.path, ['Everyone', 'Maya']);
+      expect([for (final t in await Mp4Names.tracks(lent.path)) t.name], ['Everyone', 'Maya']);
+      expect(await recordingIn(lent.path, id: 'f'), isNull);
       final words = File('${dir.path}/rec1.mp4')..writeAsStringSync('not a movie at all, just words');
       expect(await recordingIn(words.path, id: 'c'), isNull);
       await expectLater(Mp4Names.tracks(words.path), throwsA(isA<FormatException>()));

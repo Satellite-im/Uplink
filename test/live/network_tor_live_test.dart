@@ -22,6 +22,8 @@ import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/net/hub_link.dart';
 import 'package:ghost_messaging/net/hub_link_io.dart' as io;
+import 'package:ghost_messaging/net/relay_ask.dart';
+import 'package:ghost_messaging/net/relay_choice.dart';
 import 'package:ghost_messaging/net/tunnel/tor_core.dart';
 import 'package:ghost_messaging/net/tunnel/tunnel.dart';
 import 'package:ghost_messaging/site.dart';
@@ -110,6 +112,21 @@ void main() {
     await until(() => got.any((a) => listEquals(a.bytes, packet)), () => 'nothing came through the onion', within: const Duration(seconds: 30));
     print('a packet to the install at the onion in ${DateTime.now().difference(t).inMilliseconds} ms');
 
+    // A relay asked something itself, through Tor: checked before the app moves there (Settings › Routes), and a
+    // username looked up at a friend's relay. Each is given as long as a dial through Tor is (dialGiven), not its own
+    // eight or ten seconds, which a cold onion (17 to 85 s) outran (found with the live suite, 2026-12-11; Matt: "start
+    // on … anything else you found").
+    expect([dialGiven(box.hub, checkRelayWithin), dialGiven(box.hub, whoisAtWithin)], everyElement(greaterThan(const Duration(seconds: 60))));
+    t = DateTime.now();
+    final check = await checkRelay(box.hub, connect: _tunnelDial);
+    print('the box checked through Tor in ${DateTime.now().difference(t).inMilliseconds} ms: ${check.problem ?? 'answered'}');
+    expect(check.problem, isNull);
+    expect(check.relay?.fed, isTrue);
+    t = DateTime.now();
+    final nobody = 'nobody${NetCrypto.hex(NetCrypto.randomBytes(5))}';
+    expect(await whoisAt(box.hub, nobody, dial: _tunnelDial), isNull, reason: 'a name nobody holds');
+    print('a username looked up at the box through Tor in ${DateTime.now().difference(t).inMilliseconds} ms');
+    expect(_connections.where((c) => c.host == backendHost).toList().reversed.take(2).map((c) => c.onion), [onion, onion], reason: 'each asked at the onion: $_connections');
   }, skip: unlessLive, timeout: const Timeout(Duration(minutes: 8)));
 }
 

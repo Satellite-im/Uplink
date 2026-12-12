@@ -1545,7 +1545,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         // time with the option to call the group"; lib/voice).
         if (_ghost != null && !_ghost!.gone && Sms.callsHere) ...[
           ListenableBuilder(
-            listenable: Voice.instance,
+            listenable: Voice.instance.shape,
             builder: (context, _) {
               final c = VoiceChannel.ofGroup(_ghost!.id, _ghost!.name);
               final n = Voice.instance.inChannel(c).length;

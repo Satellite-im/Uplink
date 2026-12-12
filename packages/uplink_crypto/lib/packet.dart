@@ -156,6 +156,11 @@ class Packet {
 /// opened. So where two different pieces claim one place, both are kept ([mostRivals] at most) and every way of putting
 /// them together is handed back ([join], [mostWholes] at most) for whoever opens them to try: a forged piece then can't
 /// take a real one's place and lose the message (audit 2026-12-11, L7).
+///
+/// And a packet is not finished by having a piece for every place, only by opening: whoever tries the joinings says so
+/// ([opened]), and until then, or until [keepFor] is over, its pieces are kept and a piece that comes after is joined
+/// with them. A forged piece that fills the last place before the real one comes then loses nothing (second audit,
+/// 2026-12-12, L7).
 class PartJoiner {
   PartJoiner({this.keepFor = const Duration(minutes: 10), this.maxOpen = 64, DateTime Function()? now}) : _now = now ?? DateTime.now;
   final Duration keepFor;
@@ -163,21 +168,34 @@ class PartJoiner {
   final DateTime Function() _now;
   final Map<String, _Open> _open = {};
 
-  /// The most different pieces kept for one place, and the most ways of joining them handed back.
+  /// The most different pieces kept for one place, and the most ways of joining them handed back for one piece: of a
+  /// forward-secret packet, which costs a key agreement to try, and ([mostCheapWholes]) of any other, which costs one
+  /// pass of AES-GCM over a small packet. The second is every joining of five places with four rivals each, or of nine
+  /// with one forged piece each.
   static const mostRivals = 4;
   static const mostWholes = 16;
+  static const mostCheapWholes = 256;
 
   /// The whole packet once [part] is its last missing piece; null until then. Where pieces rivalled each other this is
-  /// only the first way of joining them: [join] gives them all.
-  Packet? add(Packet part) => join(part).firstOrNull;
+  /// only the first way of joining them, and the packet is done with whether or not that was the right one: [join]
+  /// gives them all, and keeps the pieces until one [opened].
+  Packet? add(Packet part) {
+    final whole = join(part).firstOrNull;
+    if (whole != null) opened(part);
+    return whole;
+  }
 
-  /// Every whole packet the pieces make once [part] is the last missing one: one, unless two different pieces claimed
-  /// the same place; none until then.
+  /// Every whole packet the pieces make with [part] in its place, once there is a piece for every place: one, unless
+  /// two different pieces claimed the same place; none until then, and none for a piece that came before. The whole is
+  /// what [part] says it is (sealed, and how), so a copy of a real piece that says otherwise is one more rival, not the
+  /// last word. Only the joinings [part] is in are given: the others were given when their own last piece came.
+  ///
+  /// The pieces are kept until [opened] is told of one of them, or [keepFor] is over.
   List<Packet> join(Packet part) {
     if (!part.isPart) return [part];
     final now = _now();
     _open.removeWhere((_, o) => now.difference(o.since) > keepFor);
-    final key = '${part.from}:${part.group}';
+    final key = _key(part);
     var open = _open[key];
     if (open == null) {
       if (_open.length >= maxOpen) _open.remove(_open.keys.first);
@@ -185,27 +203,47 @@ class PartJoiner {
     }
     if (open.count != part.count) return const [];
     final rivals = open.pieces[part.index] ??= [];
-    if (!rivals.any((p) => _same(p, part.payload)) && rivals.length < mostRivals) rivals.add(part.payload);
+    if (rivals.any((p) => _same(p, part)) || rivals.length >= mostRivals) return const [];
+    rivals.add(part);
     if (open.pieces.length < open.count) return const [];
-    _open.remove(key);
-    // Every choice of one piece for each place, counted through like a number with a digit for each place.
+    // Every choice of one piece for each other place, counted through like a number with a digit for each place; this
+    // piece's place stays this piece.
     final wholes = <Packet>[];
     final pick = List<int>.filled(open.count, 0);
-    while (wholes.length < mostWholes) {
-      wholes.add(Packet._(part.from, part.sealed, Uint8List.fromList([for (var i = 0; i < open.count; i++) ...open.pieces[i]![pick[i]]]), null, 0, 1, fs: part.fs, passed: part.passed, directed: part.directed));
+    pick[part.index] = rivals.length - 1;
+    final most = part.fs ? mostWholes : mostCheapWholes;
+    while (wholes.length < most) {
+      wholes.add(Packet._(part.from, part.sealed, Uint8List.fromList([for (var i = 0; i < open.count; i++) ...open.pieces[i]![pick[i]].payload]), null, 0, 1, fs: part.fs, passed: part.passed, directed: part.directed));
       var i = 0;
-      while (i < open.count && ++pick[i] == open.pieces[i]!.length) {
-        pick[i++] = 0;
+      while (i < open.count) {
+        if (i == part.index) {
+          i++;
+        } else if (++pick[i] == open.pieces[i]!.length) {
+          pick[i++] = 0;
+        } else {
+          break;
+        }
       }
       if (i == open.count) break;
     }
     return wholes;
   }
 
-  static bool _same(Uint8List a, Uint8List b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+  /// One of the wholes [join] gave for [part] opened, or the packet is one nothing can be opened of (in the clear, or
+  /// from someone no key is held for): its pieces are let go of.
+  void opened(Packet part) {
+    if (part.isPart) _open.remove(_key(part));
+  }
+
+  static String _key(Packet part) => '${part.from}:${part.group}';
+
+  /// The same piece: the same bytes, said to be the same kind of packet.
+  static bool _same(Packet a, Packet b) {
+    if (a.sealed != b.sealed || a.fs != b.fs || a.passed != b.passed || a.directed != b.directed) return false;
+    final x = a.payload, y = b.payload;
+    if (x.length != y.length) return false;
+    for (var i = 0; i < x.length; i++) {
+      if (x[i] != y[i]) return false;
     }
     return true;
   }
@@ -217,5 +255,5 @@ class _Open {
   _Open(this.count, this.since);
   final int count;
   final DateTime since;
-  final Map<int, List<Uint8List>> pieces = {};
+  final Map<int, List<Packet>> pieces = {};
 }

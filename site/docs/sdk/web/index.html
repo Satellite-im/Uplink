@@ -50,14 +50,17 @@
     <p>One tag puts a space's chat on any web page: your site's global chat, a live chat beside a stream or an event, a corner for questions. It is the TypeScript library with a face, so a message is sealed in the browser it is written in and opened in the others; the relay carries it and can't read it. People in the Uplink app who have the link are in the same chat.</p>
 
 <h2 id="add">Add it to a page</h2>
-<pre><code>&lt;script src="https://satellite.im/sdk/uplink-chat.js" defer&gt;&lt;/script&gt;
+<pre><code>&lt;script src="https://satellite.im/sdk/uplink-chat-0.1.0-09a5c493923f.js" integrity="sha384-EhJrR/YAAi1Z6/36n27Of7JUon0diLLDw9VdXf6m3OSAV14/eMuzJ6SY9WAHsk/F" crossorigin="anonymous" defer&gt;&lt;/script&gt;
 &lt;uplink-chat space="https://satellite.im/join/#…"&gt;&lt;/uplink-chat&gt;</code></pre>
+<p>The first line names one version of the script and its hash, so a visitor's browser runs that file or nothing: whoever could change what satellite.im serves could still change nothing on your page. To move to a newer version, take the lines from here again. <code>https://satellite.im/sdk/uplink-chat.js</code>, with no hash, is always the newest, and leaves your page trusting whoever can change that file.</p>
 <p>That is all: no build step and no server of your own. <code>space</code> is a space's link. <a href="/docs/sdk/dashboard/">The dashboard</a> makes one and gives you these two lines with it filled in; <a href="/docs/sdk/cli/"><code>uplink new</code></a> or <a href="/docs/sdk/spaces/">the library</a> make one too.</p>
 <p>The chat is 480 pixels tall unless you give it a height, and fills whatever height it is given:</p>
 <pre><code>uplink-chat { height: 70vh; }</code></pre>
 
 <h2 id="visitors">Visitors</h2>
 <p>The first time someone opens the page, their browser makes them a key and keeps it in your site's storage, so they come back as the same person. They pick a name before they first write, and can change it from the chat. Each site's visitors have their own key: the same person on two sites is two people.</p>
+<p>The browser also keeps who runs the chat, as the owner or an admin last signed it, so somebody since removed can't pass themselves off as an admin to a visitor who comes back. A first visit, or one after the site's storage was cleared, has nothing to hold it against: until the visitor hears the owner's latest word, somebody who was an admin once can look like one still and, in that visitor's browser, hide messages or shut them out. They can't write as the owner.</p>
+<p>The owner and the moderators can take a visitor's message away from the Uplink app or Uplink Admin too. Those don't sign a deletion yet, so the chat takes the relay's word for who sent it: a dishonest relay could use that to hide visitors' messages from the people reading through it, also ones already on the screen. It can't change what anyone wrote, write in their name, or hide what the owner, the admins and the moderators signed. In a feed, a leader's signed posts are out of its reach too where their role may manage messages or is of rank 20 or more.</p>
 <p>The link is in the page, so anyone who can read the page can read the chat. That is what a site's chat is for. For anything private, use a space whose link you don't publish.</p>
 <p>A space where <a href="/docs/sdk/moderation/#newcomers">only people given a role may write</a> shows newcomers the chat and tells them they can read along. One where <a href="/docs/sdk/moderation/#feed">newcomers may only comment</a> tells them to open a post's comments to join in.</p>
 
@@ -127,7 +130,7 @@ chat.setAttribute('name', account.displayName);</code></pre>
   --uplink-accent: #050507; --uplink-on-accent: #fff; --uplink-danger: #c8372c;
   --uplink-radius: 10px; --uplink-radius-sm: 6px; --uplink-font: system-ui, sans-serif;
 }</code></pre>
-<p>Role colours set in the space show on names, and owners, admins and moderators carry a tag beside theirs.</p>
+<p>Role colours set in the space show on names, and owners, admins and moderators carry a tag beside theirs. On a message its writer didn't sign, as the Uplink app's aren't yet, the tag reads <i>Owner · unverified</i>: who wrote it is then the relay's word.</p>
 
 <h2 id="bundler">With a bundler, or on your own server</h2>
 <p>The element is <code>web/</code> in <a href="https://github.com/UplinkMessenger/uplink-sdk">the SDK's repository</a>. Until it is on npm, build it there: <code>npm install</code> and <code>npm run build</code> give <code>dist/uplink-chat.js</code> for a script tag, which you can serve from your own site instead of satellite.im, and <code>dist/uplink-chat.mjs</code>, where <code>import '@satellite-im/uplink-chat'</code> defines the element and hands you <code>UplinkChat</code> and <code>Keys</code>.</p>

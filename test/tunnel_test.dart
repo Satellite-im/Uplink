@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/net/hub_carrier.dart' show NetSigner;
+import 'package:ghost_messaging/net/hub_link.dart';
 import 'package:ghost_messaging/net/hub_link_io.dart' as io;
 import 'package:ghost_messaging/net/net.dart';
+import 'package:ghost_messaging/net/relay_ask.dart';
+import 'package:ghost_messaging/net/relay_choice.dart';
 import 'package:ghost_messaging/net/tunnel/hop_bridge.dart';
 import 'package:ghost_messaging/net/tunnel/socks.dart';
 import 'package:ghost_messaging/net/tunnel/tunnel.dart';
@@ -52,7 +57,9 @@ void main() {
       if (answerAfter > Duration.zero) await Future<void>.delayed(answerAfter);
       final out = await Socket.connect(InternetAddress.loopbackIPv4, to ?? echo.port);
       socksAnswer(app, 0);
-      bytes.subscription.onData(out.add);
+      bytes.subscription
+        ..onData(out.add)
+        ..onDone(out.destroy);
       out.listen(app.add, onDone: app.destroy);
     });
     return (server, asked);
@@ -136,6 +143,111 @@ void main() {
       expect(torAsked, hasLength(1));
       expect(vpnAsked, isEmpty);
       s.destroy();
+    });
+
+    // Its proxy is given thirty seconds to make a connection (Tunnel.connect), and the hub's dial was cut at ten,
+    // as one straight was (found with the live suite, 2026-12-11; Matt: "start on … anything else you found").
+    test('a hub dialled through it is given as long as its proxy is, and TLS after; this device\'s network and the way '
+        'back to straight, ten seconds', () async {
+      const direct = Duration(seconds: 10), throughVpn = Duration(seconds: 40);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      Tunnel.instance.useVpn(1, 'only-uplink');
+      expect(Tunnel.instance.dialWithin('deepspaceshipping.co'), throughVpn);
+      expect(Tunnel.instance.dialWithin('relay.someone-else.example'), throughVpn);
+      expect(Tunnel.instance.dialWithin('127.0.0.1'), direct, reason: 'this device is never reached through the VPN');
+      expect(Tunnel.instance.dialWithin('192.168.1.20'), direct);
+      expect(io.dialGiven('wss://relay.example/hub', const Duration(seconds: 8)), const Duration(seconds: 38), reason: 'a caller\'s own time, and the proxy\'s');
+      Tunnel.instance.useVpn(null, null);
+      expect(Tunnel.instance.dialWithin('deepspaceshipping.co'), direct);
+    });
+
+    test('a hub slower to reach through it than a direct dial is given is reached on the first dial', () async {
+      // The direct allowance made short, so the test needn't wait ten seconds: the stand-in node takes four times it.
+      Tunnel.dialDirect = const Duration(milliseconds: 300);
+      final relay = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => relay.close(force: true));
+      relay.listen((r) async {
+        final ws = await WebSocketTransformer.upgrade(r);
+        ws.listen((m) => ws.add('hub heard $m'));
+      });
+      final (proxy, asked) = await standInProxy(to: relay.port, answerAfter: const Duration(milliseconds: 1200));
+      addTearDown(proxy.close);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      Tunnel.instance.useVpn(proxy.port, 'only-uplink');
+      final client = HttpOverrides.runWithHttpOverrides(() => HttpClient(), TunnelHttpOverrides());
+      addTearDown(() => client.close(force: true));
+      final took = Stopwatch()..start();
+      final link = await io.dialHub('ws://relay.test/hub', client: client);
+      took.stop();
+      expect(took.elapsed, greaterThan(Tunnel.dialDirect), reason: 'the stand-in answered sooner than a direct dial is given');
+      expect(asked.single, (host: 'relay.test', port: 80, user: 'only-uplink'), reason: 'through the VPN');
+      final heard = StreamIterator(link.said);
+      link.say('hello');
+      expect(await heard.moveNext(), isTrue);
+      expect(heard.current, 'hub heard hello');
+      await link.close();
+    });
+  });
+
+  // Asking another relay a username (lib/net/relay_ask.dart) and whether a relay answers at an address
+  // (lib/net/relay_choice.dart) dial a relay themselves, each within its own time: ten seconds and eight. Through Tor
+  // both gave up on a relay's onion reached cold, which takes 17 to 85 s, as the hub's own dial once did (found with
+  // the live suite, 2026-12-11; Matt: "start on … anything else you found").
+  group('a relay asked something itself', () {
+    setUp(() {
+      // Their own times made short, so the test needn't wait ten seconds: a slow relay here takes four times them.
+      whoisAtWithin = const Duration(milliseconds: 300);
+      checkRelayWithin = const Duration(milliseconds: 300);
+    });
+    tearDown(() {
+      whoisAtWithin = const Duration(seconds: 10);
+      checkRelayWithin = const Duration(seconds: 8);
+    });
+
+    /// A relay reached [after] the dial (as an onion is, cold), which greets, signs a stranger in and answers a
+    /// username as relay/lib/hub.dart does.
+    HubDial reachedAfter(Duration after) => (url) => Future<HubLink>.delayed(after, _AnsweringHub.new);
+
+    /// What came of asking [url] a username and whether a relay answers there, each dialled with [reachedAfter].
+    Future<({String? whois, String? check})> ask(Duration after, {String url = 'wss://relay.example/hub', Duration? timeout}) async {
+      final (whois, check) = await (
+        whoisAt(url, 'maya', dial: reachedAfter(after), stranger: _Stranger(), timeout: timeout).then((f) => f?.id, onError: (Object e) => 'failed: $e'),
+        checkRelay(url, connect: reachedAfter(after), timeout: timeout).then((c) => c.problem ?? 'ok'),
+      ).wait;
+      return (whois: whois, check: check);
+    }
+
+    const slow = Duration(milliseconds: 1200);
+    const givenUp = (whois: 'failed: That relay couldn\'t be reached.', check: 'Nothing answered there in time.');
+
+    test('straight, each gives up at its own time; through Tor, each waits as long as Tor is given', () async {
+      Tunnel.torStarter = () async => (port: 1, core: null);
+      await Tunnel.instance.useForApp(AppState(), install: false);
+
+      // Straight: a relay that answers within the time is asked; one slower is given up on.
+      expect(await ask(Duration.zero), (whois: _AnsweringHub.maya, check: 'ok'));
+      expect(await ask(slow), givenUp);
+
+      // Through Tor: the same relay is asked, as the hub's own dial is given Tor's time (Tunnel.dialWithin).
+      await Tunnel.instance.choose(TunnelWay.tor);
+      expect(io.dialGiven('wss://relay.example/hub', const Duration(milliseconds: 300)), socksWithin + const Duration(milliseconds: 300));
+      expect(await ask(slow), (whois: _AnsweringHub.maya, check: 'ok'));
+      // A relay on this device is never reached through Tor: their own times still.
+      expect(await ask(slow, url: 'ws://127.0.0.1:7787/hub'), givenUp);
+      // A time the caller gives is kept, whatever the way.
+      expect(await ask(slow, timeout: const Duration(milliseconds: 300)), givenUp);
+
+      // Off again: their own times.
+      await Tunnel.instance.choose(TunnelWay.off);
+      expect(await ask(slow), givenUp);
+    });
+
+    test('through the VPN, each waits as long as its proxy is given', () async {
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      Tunnel.instance.useVpn(1, 'only-uplink');
+      expect(await ask(slow), (whois: _AnsweringHub.maya, check: 'ok'));
+      Tunnel.instance.useVpn(null, null);
+      expect(await ask(slow), givenUp);
     });
   });
 
@@ -417,6 +529,99 @@ void main() {
     });
   });
 
+  // dart:io leaves the socket open for good where TLS isn't agreed in time (docs/performance-audit-2.md, 2026-12-11:
+  // 176 of them on Matt's Mac). lib/net/tunnel/give_up.dart closes it, in a way that rests on how dart:io listens to a
+  // socket: a Dart that changes it fails here.
+  group('a connection given up on is closed', () {
+    /// A server that takes connections, says [says] to each and nothing more: how many came, how many the app closed.
+    Future<({int port, List<Socket> came, Set<Socket> closed})> silent([List<int> says = const []]) async {
+      final came = <Socket>[], closed = <Socket>{};
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        for (final s in came) {
+          s.destroy();
+        }
+        await server.close();
+      });
+      server.listen((s) {
+        came.add(s);
+        void gone() {
+          if (closed.add(s)) s.destroy();
+        }
+
+        s.listen((_) {}, onDone: gone, onError: (_) => gone());
+        if (says.isNotEmpty) s.add(says);
+      });
+      return (port: server.port, came: came, closed: closed);
+    }
+
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 150 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    HttpClient client() => TunnelHttpOverrides().createHttpClient(null);
+
+    for (final (name, says) in [
+      ('says nothing', const <int>[]),
+      // The head of a TLS handshake record of 1024 bytes, and no more of it.
+      ('stops half way through its first answer', const [22, 3, 3, 4, 0, 2, 0, 3]),
+    ]) {
+      test('straight, where the server $name: at the time given, and where the client is closed', () async {
+        await Tunnel.instance.useForApp(AppState(), install: false);
+        final server = await silent(says);
+        final url = Uri.parse('https://127.0.0.1:${server.port}/');
+        final timed = client()..connectionTimeout = const Duration(milliseconds: 300);
+        await expectLater(timed.getUrl(url), throwsA(isA<SocketException>()));
+        await until(() => server.closed.length == 1);
+        expect((server.came.length, server.closed.length), (1, 1));
+
+        final shut = client();
+        final asked = expectLater(shut.getUrl(url), throwsA(anything));
+        await until(() => server.came.length == 2);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        shut.close(force: true);
+        await asked;
+        await until(() => server.closed.length == 2);
+        expect((server.came.length, server.closed.length), (2, 2));
+      });
+    }
+
+    test('through a proxy: where it never answers, and where the server behind it never does', () async {
+      Future<void> giveUpThrough(int proxy) async {
+        Tunnel.torStarter = () async => (port: proxy, core: null);
+        await Tunnel.instance.useForApp(AppState(), install: false);
+        await Tunnel.instance.choose(TunnelWay.tor);
+        final timed = client()..connectionTimeout = const Duration(milliseconds: 500);
+        await expectLater(timed.getUrl(Uri.parse('https://slow.example/')), throwsA(isA<SocketException>()));
+        await Tunnel.instance.resetForTest();
+      }
+
+      final mute = await silent();
+      await giveUpThrough(mute.port);
+      await until(() => mute.closed.length == 1);
+      expect((mute.came.length, mute.closed.length), (1, 1));
+
+      final server = await silent();
+      final (proxy, asked) = await standInProxy(to: server.port);
+      addTearDown(proxy.close);
+      await giveUpThrough(proxy.port);
+      expect(asked, hasLength(1));
+      await until(() => server.closed.length == 1);
+      expect((server.came.length, server.closed.length), (1, 1));
+    });
+
+    test('one that is made in time works as before, and giving up on it afterwards does nothing', () async {
+      await Tunnel.instance.useForApp(AppState(), install: false);
+      final task = await Tunnel.instance.connect(Uri.parse('http://127.0.0.1:${echo.port}/'));
+      final s = await task.socket;
+      task.cancel();
+      expect(await sayThrough(s, 'still here'), 'STILL HERE');
+      s.destroy();
+    });
+  });
+
   test('a wss address is dialled on 443, though dart:io hands the factory port 0 (0.13.15 to 0.13.18 reached no relay)', () {
     // dart:io's WebSocket hands a connection factory wss://host/hub as https://host:0/hub (Dart 3.11; seen with a
     // plain dart:io program, since WebSocket's one HttpClient here was made before this test). 0 is the scheme's port.
@@ -456,4 +661,38 @@ void main() {
       expect(Tunnel.isLocal(h), isFalse, reason: h);
     }
   });
+}
+
+/// A relay's hub as relay/lib/hub.dart greets and answers: its hello at once, `ok` to a sign-in, and [maya] as who has
+/// any username asked.
+class _AnsweringHub implements HubLink {
+  _AnsweringHub() {
+    _said.add(jsonEncode({'hello': '0123456789abcdef0123456789abcdef'}));
+  }
+
+  static final maya = 'ab' * 16;
+  final _said = StreamController<Object>();
+
+  @override
+  Stream<Object> get said => _said.stream;
+
+  @override
+  void say(Object message) {
+    final m = jsonDecode(message as String) as Map;
+    if (m.containsKey('sig')) _said.add(jsonEncode({'ok': true}));
+    if (m['dir'] == 'whois') _said.add(jsonEncode({'dir': 'whois', 'name': m['name'], 'id': maya, 'key': 'her key'}));
+  }
+
+  @override
+  Future<void> close() => _said.close();
+}
+
+/// A key of nobody's, that signs at once.
+class _Stranger implements NetSigner {
+  @override
+  String get id => 'cd' * 16;
+  @override
+  Uint8List get publicKey => Uint8List(65);
+  @override
+  Future<Uint8List> sign(List<int> message) async => Uint8List(64);
 }

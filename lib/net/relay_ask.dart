@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'crypto.dart';
 import 'hub_carrier.dart';
 import 'hub_link.dart';
@@ -12,6 +14,11 @@ class RelayAskError implements Exception {
   @override
   String toString() => message;
 }
+
+/// How long [whoisAt] gives the dial, and then the answer, where nothing is in between: ten seconds; a test makes it
+/// shorter.
+@visibleForTesting
+Duration whoisAtWithin = const Duration(seconds: 10);
 
 /// What another relay said of a username there ([whoisAt]): who holds it, their record where that relay gave it, and
 /// whether that relay passes messages to other relays at all (its hub's hello says so).
@@ -25,11 +32,15 @@ typedef FoundThere = ({String id, String key, Object? home, bool talks});
 /// name, and nothing that relay hands over is taken. Then `whois`, whose answer carries their home record where that
 /// relay keeps one. Null where nobody has the name; a [RelayAskError] where the relay could not be asked.
 ///
-/// Nothing here waits on a clock but [timeout] for the whole of it.
-Future<FoundThere?> whoisAt(String url, String name, {HubDial? dial, Duration timeout = const Duration(seconds: 10), NetSigner? stranger}) async {
+/// Nothing here waits on a clock but [timeout], for the dial and then for the answer: where none is given, ten seconds
+/// each, or through Tor or the VPN as much longer as that way is given ([dialGiven]). A relay's onion reached cold
+/// through Tor takes 17 to 85 s, and was given up on at ten (found with the live suite, 2026-12-11; Matt: "start on …
+/// anything else you found").
+Future<FoundThere?> whoisAt(String url, String name, {HubDial? dial, Duration? timeout, NetSigner? stranger}) async {
+  final within = timeout ?? dialGiven(url, whoisAtWithin);
   final HubLink link;
   try {
-    link = await (dial ?? dialHub)(url).timeout(timeout);
+    link = await (dial ?? dialHub)(url).timeout(within);
   } catch (_) {
     throw RelayAskError('That relay couldn\'t be reached.');
   }
@@ -83,7 +94,7 @@ Future<FoundThere?> whoisAt(String url, String name, {HubDial? dial, Duration ti
     cancelOnError: true,
   );
   try {
-    return await done.future.timeout(timeout, onTimeout: () => throw RelayAskError('That relay didn\'t answer.'));
+    return await done.future.timeout(within, onTimeout: () => throw RelayAskError('That relay didn\'t answer.'));
   } finally {
     await sub.cancel().catchError((_) {});
     await link.close().timeout(const Duration(seconds: 2)).catchError((_) {});

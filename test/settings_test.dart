@@ -214,8 +214,13 @@ void main() {
       SettingsSources.add(after);
       final ids = [for (final s in settingsSectionsOn(SettingsWhere.computer)) s.id];
       expect(ids, containsAll(['before', 'mac', 'after', 'me', 'appearance', 'background', 'emoji', 'effects', 'messages', 'plugins', 'encryption', 'blocked', 'archived']));
-      // Developer is on both, shown once developer mode is on (twelve taps on Version; Matt, 2026-11-20).
-      expect(ids, contains('developer'));
+      // Developer is on both, shown once developer mode is on (twelve taps on Version; Matt, 2026-11-20), and E2E & Unit
+      // Tests beside it (Matt, 2026-12-11).
+      expect(ids, containsAll(['developer', 'tests']));
+      for (final id in ['developer', 'tests']) {
+        final section = settingsSectionsOn(SettingsWhere.computer).firstWhere((s) => s.id == id);
+        expect(section.when!(SettingsModel(AppState())), isFalse, reason: '$id: hidden until developer mode is on');
+      }
       for (final id in ['handset', 'receipts', 'notifications', 'android', 'keyboard', 'computers', 'updates', 'about']) {
         expect(ids, isNot(contains(id)), reason: '$id is the phone\'s alone');
         if (id != 'handset') expect(phone, contains(id));

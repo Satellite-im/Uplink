@@ -302,6 +302,7 @@ class Teams extends InboxNetwork {
     _error = null;
     _app?.set('teams_session', '');
     notifyListeners();
+    await _forgetPictures();
   }
 
   /// Signed in: the chats are asked for now and every [_idle] after.
@@ -536,13 +537,31 @@ class Teams extends InboxNetwork {
   @override
   void wantFile(int fileId) => unawaited(fileOf(fileId));
 
+  /// Where pictures in messages are brought down to.
+  String get _dir => folder ?? '${Directory.systemTemp.path}/ghost-teams';
+
+  /// Deletes them, on signing out, and what an earlier sign-out left.
+  Future<void> _forgetPictures() async {
+    _hosted.clear();
+    _files.clear();
+    try {
+      final dir = Directory(_dir);
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> clearLeft(AppState app) async {
+    if (app.choice('teams_session', '').isEmpty) await _forgetPictures();
+  }
+
   @override
   Future<String?> fileOf(int fileId) async {
     final known = _files[fileId];
     if (known != null) return known;
     final url = _hosted[fileId];
     if (url == null || _state != InboxState.ready) return null;
-    final dir = folder ?? '${Directory.systemTemp.path}/ghost-teams';
+    final dir = _dir;
     final path = '$dir/$fileId.img';
     if (File(path).existsSync()) return _files[fileId] = path;
     try {

@@ -254,6 +254,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('phone');
     addTearDown(() => dir.delete(recursive: true));
     File('${dir.path}/clip.en.srt').writeAsStringSync('1\n00:00:01,000 --> 00:00:02,000\nHello\n');
+    File('test/fixtures/media/true.mp4').copySync('${dir.path}/clip.mp4');
     await engine.open('${dir.path}/clip.mp4');
     for (var i = 0; i < 100 && engine.value.tracks.audio.isEmpty; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));

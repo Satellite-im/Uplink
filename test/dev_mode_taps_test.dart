@@ -28,8 +28,10 @@ void main() {
       ),
     ));
     bool on() => state.flag('dev_mode', fallback: false);
-    bool listed() => settingsSectionsOn(SettingsWhere.phone).any((s) => s.id == 'developer' && (s.when?.call(SettingsModel(state)) ?? true));
-    expect(listed(), isFalse, reason: 'Developer is hidden until developer mode is on');
+    // Developer, and E2E & Unit Tests beside it (lib/ui/test_status_pane.dart; Matt, 2026-12-11).
+    bool listed() => settingsSectionsOn(SettingsWhere.phone).where((s) => (s.id == 'developer' || s.id == 'tests') && (s.when?.call(SettingsModel(state)) ?? true)).length == 2;
+    bool hidden() => !settingsSectionsOn(SettingsWhere.phone).any((s) => (s.id == 'developer' || s.id == 'tests') && (s.when?.call(SettingsModel(state)) ?? true));
+    expect(hidden(), isTrue, reason: 'Developer and E2E & Unit Tests are hidden until developer mode is on');
 
     var at = DateTime(2026, 11, 20, 12);
     // Eleven taps, then a pause: the count starts again.
@@ -46,7 +48,7 @@ void main() {
     expect(find.text('One more tap to turn on developer mode.'), findsWidgets);
     versionTapped(context, state, now: at = at.add(const Duration(milliseconds: 300)));
     expect(on(), isTrue);
-    expect(listed(), isTrue, reason: 'Developer shows once developer mode is on');
+    expect(listed(), isTrue, reason: 'Developer and E2E & Unit Tests show once developer mode is on');
     await tester.pump(const Duration(seconds: 10));
   });
 }

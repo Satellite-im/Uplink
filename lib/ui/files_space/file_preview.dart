@@ -20,9 +20,11 @@ import '../../art/lucide_more.dart';
 import '../../backgrounds.dart' show strongFill;
 import '../../files/file_platform.dart';
 import '../../files/files_store.dart';
+import '../../files/media_inside.dart' show NotPlayable;
 import '../../files/received_file.dart';
 import '../../kit/settings_kit.dart' show SettingsCallout;
 import '../../kit/settings_type.dart';
+import '../../l10n/words.dart';
 import '../../voice/recorder.dart' show Recording;
 import '../../voice/recording_playback.dart' show RecordingPlayback, namedAsRecording, recordingIn;
 import '../../voice/voice.dart';
@@ -322,7 +324,8 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
 
   /// Anything not shown here: its mark, name and size, and the ways to open it elsewhere.
   Widget _other(Tokens t, SpaceFile f, String path, {bool play = false, String? note}) {
-    final runs = !play && programEndingOf(path, f.name) != null;
+    final ending = play ? null : programEndingOf(path, f.name);
+    final runs = !play && (ending != null || programInside(path));
     return Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(t.space(6)),
@@ -342,7 +345,7 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
             if (runs) ...[
               SettingsCallout(
                 icon: AppIcon(Lucide.triangleAlert, size: 18),
-                child: Text('This is a .${programEndingOf(path, f.name)} file: it runs a program when opened, so it isn\'t opened from here. Open it yourself only if you trust ${fileWho(f) == 'You' ? 'where it came from' : fileWho(f)}.'),
+                child: Text(ending == null ? 'This file is a program, so it isn\'t opened from here. Open it yourself only if you trust whoever sent it.'.t : 'This is a .$ending file: it runs a program when opened, so it isn\'t opened from here. Open it yourself only if you trust ${fileWho(f) == 'You' ? 'where it came from' : fileWho(f)}.'),
               ),
               SizedBox(height: t.space(4)),
             ],
@@ -521,7 +524,8 @@ class _AudioPlayerState extends State<_AudioPlayer> {
   /// The player or the stream changed: draws again, with what went wrong where either has failed.
   void _tick() {
     if (!mounted) return;
-    if (_player?.value.error != null) _problem = 'This sound can\'t be played here. Open it to play it.';
+    final error = _player?.value.error;
+    if (error != null) _problem = error == NotPlayable.leads ? 'It isn\'t a sound inside: it leads to other files or addresses.' : 'This sound can\'t be played here. Open it to play it.';
     final failure = _stream?.failure;
     if (failure != null && _player?.value.ready != true) _problem = failure;
     setState(() {});

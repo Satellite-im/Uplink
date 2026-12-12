@@ -8,6 +8,8 @@ Today that's **Messenger**, **Instagram**, **Discord**, **X**, **Slack** and **G
 
 **[Download the extension](https://uplinkmessenger.com/uplink-keys.zip)** (for Chrome and browsers built on it; version 0.2.6)
 
+> **Replace a copy older than 0.2.6.** If you added the extension before version 0.2.6, download it again, unzip it over the old folder, and click the reload arrow on its card in `chrome://extensions`, which also shows the version you have. Older copies kept sign-ins on this computer's disk unprotected, and with Stay signed in, the keys to your Uplink account too; the new one removes them the first time you open it. The oldest may no longer be able to sign in to an account. If you add the new one from another folder instead, remove the old copy on that page, which clears what it kept. The extension isn't in a store, so nothing updates it and it can't tell you this itself.
+
 ## Add it to Chrome
 
 It isn't in the Chrome Web Store yet, so Chrome adds it from the folder you download. Edge, Brave and other browsers built on Chrome take it the same way.

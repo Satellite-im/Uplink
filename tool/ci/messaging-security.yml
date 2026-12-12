@@ -1,0 +1,122 @@
+# Uplink's security and dependency checks, for the app and each of the repositories it is made of (Matt, 2026-12-11, of
+# Uplink's CI: "code quality reports, unit tests, e2e tests, and more"): secrets committed by mistake, known
+# vulnerabilities in the packages, licences that clash with MIT, packages given up or far behind, and unsafe settings in
+# the workflows themselves. tool/ci/security.mjs does the looking and says what each scanner is for.
+#
+# WHERE THIS RUNS. Uplink's own repository (UplinkMessenger/Uplink) can't start a job: its account's runners are locked
+# for billing (tool/lib/runners.mjs). Its builds run in InfamousVague/glyph, which holds each release in messaging/, the
+# parts' files with it, and so does this: it is glyph's .github/workflows/messaging-security.yml. This file in the app's
+# tool/ci/ is its source; copy it there whole, as it is.
+#
+# WHAT IT MAY SAY. glyph is public: its logs, its summaries and its files. So a run says for each repository that it
+# passed, or that it failed and how many things there are to fix, and no more: not what, not where, and not of which
+# kind. The scanners write to a folder on the runner that no step prints or uploads and that goes with the machine.
+# Never add a step here that prints it, uploads it or turns on a scanner's own output.
+#
+# TO READ WHAT WAS FOUND, run the same checks on your own computer, in a checkout of the same commit:
+#     node tool/ci/security.mjs        (build/security/report.md)
+#
+# WHEN.
+#   - Each release, as it is pushed to glyph's main (messaging/ changed).
+#   - Every Monday at 06:23 UTC: a vulnerability is made known without a line of ours changing. The app's published
+#     history is read then too, half a gigabyte, and on a release the parts' alone.
+#   - By hand (Run workflow, or `gh workflow run messaging-security.yml --repo InfamousVague/glyph`).
+#   - A push to a branch named ci-security-* (a trial of this file), which says so on ci-status-trial, never ci-status.
+#
+# The run fails where a repository has something to fix or could not be looked at, so GitHub's own mail says so on a
+# Monday. Each repository's result is on the branch ci-status, status/<repository>/security.json (tool/ci/ci-status.sh).
+name: Uplink's security
+
+on:
+  push:
+    branches:
+      - main
+      - 'ci-security-*'
+    paths:
+      - 'messaging/**'
+      - '.github/workflows/messaging-security.yml'
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: messaging-security-${{ github.ref_name }}
+  cancel-in-progress: false
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+jobs:
+  # The scanners run here, with a token that can read a public repository and nothing else, and no secret.
+  scan:
+    name: Look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      counts: ${{ steps.look.outputs.counts }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            messaging
+            .github/workflows
+
+      # One of each thing planted in a scratch folder, and each found: a scanner that had stopped finding anything would
+      # pass everyone.
+      - name: The scanners still find what they should
+        working-directory: messaging
+        run: node tool/ci/security.mjs --self-test --out "$RUNNER_TEMP/private"
+
+      - name: Look at the app and its parts
+        id: look
+        working-directory: messaging
+        env:
+          HISTORY: ${{ github.event_name == 'push' && github.ref_name == 'main' && 'parts' || 'all' }}
+        run: |
+          node tool/ci/security.mjs --tree . --workflows ../.github/workflows --history "$HISTORY" \
+            --out "$RUNNER_TEMP/private" --counts "$RUNNER_TEMP/counts.json"
+          echo "counts=$(cat "$RUNNER_TEMP/counts.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Nothing is kept
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/private"
+
+  # What came of it, on the results branch: the one job that can write, which never sees more than the counts.
+  say:
+    name: Say
+    needs: scan
+    if: ${{ !cancelled() && needs.scan.outputs.counts != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      CI_STATUS: ${{ github.ref_name == 'main' && 'ci-status' || 'ci-status-trial' }}
+      COUNTS: ${{ needs.scan.outputs.counts }}
+    steps:
+      # Its credentials push the status files.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: true
+          sparse-checkout: messaging/tool/ci
+
+      - name: The status files
+        run: |
+          jq -r '.[] | [.repo, .state, .says, .commit] | join("|")' <<< "$COUNTS" | while IFS='|' read -r repo state says commit; do
+            bash messaging/tool/ci/ci-status.sh "$repo" security "$state" "$says" "$commit" < /dev/null
+          done
+
+      - name: Passed or failed
+        run: |
+          {
+            echo '| Repository | Security |'
+            echo '| --- | --- |'
+            jq -r '.[] | "| \(.repo) | \(.says) |"' <<< "$COUNTS"
+            echo
+            echo 'What there is to fix is not said here. To read it: `node tool/ci/security.mjs` in a checkout of the app.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          left=$(jq '[.[] | select(.state != "passed")] | length' <<< "$COUNTS")
+          [ "$left" -eq 0 ] || { echo "$left of $(jq length <<< "$COUNTS") repositories have something to fix."; exit 1; }

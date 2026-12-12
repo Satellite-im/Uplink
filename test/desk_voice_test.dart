@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/desktop/desk_voice.dart';
+import 'package:ghost_messaging/desktop/linux_voice.dart';
 import 'package:ghost_messaging/files/files_model.dart';
 import 'package:ghost_messaging/net/crypto.dart' show NetCrypto;
 import 'package:ghost_messaging/sms.dart';
@@ -35,6 +36,25 @@ class _Recorder {
   }
 
   List<String> get methods => [for (final c in calls) c.method];
+}
+
+/// On Linux the four calls go to [LinuxVoice], a program the desktop has, not over the channel (lib/desktop/platform.dart;
+/// its own tests in test/linux_voice_test.dart). There this answers them from the same [_Recorder], as the Mac's and
+/// Windows' own do, so what is above them is tested alike on all three, by CI's Linux too (tool/ci/messaging-tests.yml).
+class _ChannelVoice extends LinuxVoice {
+  _ChannelVoice(this.rec);
+  final _Recorder rec;
+
+  @override
+  bool get encodes => true;
+  @override
+  Future<Map> start(int bytes) async => (await rec.handle(MethodCall('voiceStart', {'bytes': bytes})) as Map?) ?? const {'ok': false};
+  @override
+  Future<Map> level() async => (await rec.handle(const MethodCall('voiceLevel')) as Map?) ?? const {};
+  @override
+  Future<void> cancel() async => rec.handle(const MethodCall('voiceCancel'));
+  @override
+  Future<Uint8List?> stop() async => await rec.handle(const MethodCall('voiceStop')) as Uint8List?;
 }
 
 class _Calls implements SmsCalls {
@@ -88,13 +108,17 @@ void main() {
   late _Recorder rec;
   late Directory dir;
 
+  final linux = LinuxVoice.instance;
+
   setUp(() {
     rec = _Recorder();
     dir = Directory.systemTemp.createTempSync('ghost-desk-voice');
     messenger.setMockMethodCallHandler(system, rec.handle);
+    if (Platform.isLinux) LinuxVoice.instance = _ChannelVoice(rec);
   });
   tearDown(() {
     messenger.setMockMethodCallHandler(system, null);
+    LinuxVoice.instance = linux;
     dir.deleteSync(recursive: true);
   });
 

@@ -11,8 +11,10 @@ import 'dart:async';
 import '../platform_info.dart';
 
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' as mkv;
+
+import 'held_player.dart';
+import 'media_inside.dart';
 
 /// The frame as an encoded picture (a PNG), or null where this device can't read the video. Never longer than
 /// [frameLimit]: an upload waits on its preview, and a video no reader can open must not hold it up.
@@ -24,6 +26,8 @@ const frameLimit = Duration(seconds: 25);
 /// The frame by this platform's reader, with no time limit of its own; null where there is none or it failed.
 Future<Uint8List?> _videoFrame(String path) async {
   try {
+    // Made without being asked for, so looked into before any reader is given it (lib/files/media_inside.dart).
+    await playableAt(path);
     if (PlatformInfo.isAndroid) return await const MethodChannel('ghost_messaging/sms').invokeMethod<Uint8List>('videoFrame', {'path': path});
     if (PlatformInfo.isMacOS || PlatformInfo.isIOS) {
       final native = await const MethodChannel('ghost_desktop/system').invokeMethod<Uint8List>('videoFrame', {'path': path});
@@ -50,8 +54,13 @@ Duration frameAt(Duration length) {
 /// time limit, and [log] hears each as it is passed (for finding which one a video stops at).
 Future<Uint8List?> mediaKitFrame(String path, {void Function(String step)? log}) async {
   const step = Duration(seconds: 8);
-  mk.MediaKit.ensureInitialized();
-  final player = mk.Player(configuration: const mk.PlayerConfiguration(muted: true));
+  try {
+    await playableAt(path);
+  } catch (e) {
+    log?.call('failed $e');
+    return null;
+  }
+  final player = heldPlayer(muted: true);
   try {
     final controller = mkv.VideoController(player);
     log?.call('made');
@@ -59,7 +68,7 @@ Future<Uint8List?> mediaKitFrame(String path, {void Function(String step)? log})
     final sub = player.stream.duration.listen((d) {
       if (d > Duration.zero && !length.isCompleted) length.complete(d);
     });
-    await player.open(mk.Media(Uri.file(path).toString()), play: false).timeout(step);
+    await openHeld(player, path, play: false).timeout(step);
     log?.call('opened');
     final d = await length.future.timeout(step, onTimeout: () => Duration.zero);
     await sub.cancel();

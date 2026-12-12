@@ -67,7 +67,7 @@ class HomeError implements Exception {
 ///
 /// It tells its listeners when [mine] changes, so friends can be told (lib/friends/buddies.dart).
 class Homes extends ChangeNotifier {
-  Homes({required this.signer, required String Function(String key) read, required void Function(String key, String value) write, DateTime Function()? now, HubDial? dial, this.busyAgain = const Duration(seconds: 3), this.answerWithin = const Duration(seconds: 12), this.refreshAfter = const Duration(days: 10)})
+  Homes({required this.signer, required String Function(String key) read, required void Function(String key, String value) write, DateTime Function()? now, HubDial? dial, this.busyAgain = const Duration(seconds: 3), this.answerWithin = const Duration(seconds: 12), this.arriveWithin = const Duration(seconds: 10), this.refreshAfter = const Duration(days: 10)})
       : _read = read,
         _write = write,
         _now = now ?? DateTime.now,
@@ -84,13 +84,18 @@ class Homes extends ChangeNotifier {
   final void Function(String key, String value) _write;
   final DateTime Function() _now;
 
-  /// How another relay is dialled when it is asked itself; the platform's WebSocket where null.
+  /// How another relay is dialled when it is asked itself, or signed in at before a move to it ([moveTo]); the
+  /// platform's WebSocket where null.
   final HubDial? _dial;
 
   /// How long before a record the relay was too busy to check is given again, and how long the app's own relay has to
   /// answer a name asked of another.
   final Duration busyAgain;
   final Duration answerWithin;
+
+  /// How long a move gives the relay moved to to take the record before anyone else is given it ([moveTo]), where
+  /// nothing is in between: ten seconds; through Tor or the VPN as much longer as that way is given ([dialGiven]).
+  final Duration arriveWithin;
 
   /// How old this account's record may be before a new one is made in its place (a third of the thirty days it is
   /// good for).
@@ -356,6 +361,15 @@ class Homes extends ChangeNotifier {
   /// count, keeps it as [mine] and gives it to the relay where that is up. Null, with [problem] saying why, where it
   /// could not be signed.
   Future<HomeRecord?> _make(String address) async {
+    final rec = await _sign(address);
+    if (rec != null) _keep(rec);
+    return rec;
+  }
+
+  /// Signs a record naming [address] (and after it the relays of the account's other devices: [others]) with the next
+  /// count, which is kept at once, so it is never used twice. Null, with [problem] saying why, where it could not be
+  /// signed.
+  Future<HomeRecord?> _sign(String address) async {
     final HomeRecord rec;
     try {
       rec = await HomeRecord.make(signer, addresses: _addresses(address), count: _next, now: _now());
@@ -366,28 +380,41 @@ class Homes extends ChangeNotifier {
       return null;
     }
     if (_disposed) return null;
+    _write('net_home_n', '${rec.n}');
+    return rec;
+  }
+
+  /// Keeps [rec] as [mine], gives it to the relay where that is up, and tells the listeners (friends are told from
+  /// there: lib/friends/buddies.dart).
+  void _keep(HomeRecord rec) {
+    if (_disposed) return;
     mine = rec;
     problem = null;
     movedElsewhere = null;
     _write('net_home', jsonEncode(rec.toJson()));
-    _write('net_home_n', '${rec.n}');
     if (_up) _hub!.sayHandles({'dir': 'home', 'rec': rec.toJson()});
     notifyListeners();
-    return rec;
   }
 
-  /// The account is about to move to the relay at [address] (what a record names for it: [addressOf]): a record with
-  /// the next count is made for it and given to the relay being left, while it is still connected, and its answer
-  /// waited for (a few seconds at most), so that relay knows where the account lives now before it is left. The new
-  /// relay is given it as the app signs in there.
-  Future<void> moveTo(String address, {Duration answer = const Duration(seconds: 4)}) => _queue(() async {
+  /// The account is about to move to the relay at [address] (what a record names for it: [addressOf]), dialled at
+  /// [dialled] (the address itself where none is given). A record with the next count is made for it. The app signs in
+  /// at the new relay and gives it the record there first, as its own ([_arrive]); only then is it given to the relay
+  /// being left, while it is still connected, and its answer waited for (a few seconds at most), so that relay knows
+  /// where the account lives now before it is left; then friends on it are told ([beforeLeaving]), and the rest a
+  /// friend at a time (lib/friends/buddies.dart). The new relay is given it again as the app signs in there for good.
+  /// [pass]: the pass phrase the new relay asks for, where it asks one.
+  Future<void> moveTo(String address, {Duration answer = const Duration(seconds: 4), String? dialled, String? Function()? pass}) => _queue(() async {
         final to = address.startsWith('ghost-relay://') ? address : canonicalHub(address);
         if (to == null || (mine != null && mine!.h.first == to)) return;
         _movingTo = to;
         _movingAt = _now();
+        final rec = await _sign(to);
+        if (rec == null) return;
+        // Where the route is down, no relay is given it before the new one is, as the app signs in there.
+        if (_up) await _arrive(dialled ?? to, rec, pass: pass);
         final heard = _ownAnswer = Completer<Map<String, dynamic>>();
-        final rec = await _make(to);
-        if (rec == null || !_up) return;
+        _keep(rec);
+        if (!_up) return;
         try {
           var said = await heard.future.timeout(answer);
           // Too busy to check it just now: given again once, a moment on.
@@ -402,6 +429,81 @@ class Homes extends ChangeNotifier {
           await beforeLeaving?.call().timeout(const Duration(seconds: 5));
         } catch (_) {}
       });
+
+  /// Signs in at the relay at [url], where the account is moving, and gives it [rec] there, as the account's own,
+  /// before any other relay or friend is given it ([moveTo]). A relay takes what another relay passes it for someone
+  /// only where they have signed in there or given it their own record there (relay/lib/federation.dart, `_knows`): a
+  /// record given by another relay doesn't count. Given out first, the record sent friends' packets to the new relay
+  /// in the moments before the app signed in there, which refused them twice, and the friend's app said "their relay
+  /// would not take it" until it sent them again (found with the live suite on Uplink's relays, 2026-12-11; Matt: "start
+  /// on … anything else you found"). Signed in there first, they are kept there for the account, as for anyone away.
+  ///
+  /// A connection of its own, invisible to anyone watching, let go of as soon as the relay has answered and handed over
+  /// what it was keeping for the account (or after [arriveWithin], longer through Tor or the VPN: [dialGiven]); and at
+  /// once where the relay passes nothing to other relays, which can refuse nobody's packet, or where it can't be
+  /// reached or turns the app away. What the relay hands it is taken by the route in use, as though that route had
+  /// brought it ([HubCarrier.adopt]). True where the relay took the record.
+  Future<bool> _arrive(String url, HomeRecord rec, {String? Function()? pass}) async {
+    final within = dialGiven(url, arriveWithin), clock = Stopwatch()..start();
+    final there = HubCarrier(url: url, signer: signer, dial: _dial, now: _now)
+      ..pass = pass
+      ..mode = 'invisible'
+      ..onSignIn = () => [
+            {'dir': 'home', 'rec': rec.toJson()},
+          ];
+    final took = Completer<bool>(), allIn = Completer<void>();
+    var again = true, adopted = 0;
+    // What the relay was keeping for the account it hands over first, as the app signs in (`held`): all of it is taken
+    // before the connection is let go, or what was written to it and not read would be lost.
+    void tally() {
+      if (!allIn.isCompleted && there.state.value == CarrierState.up && adopted >= there.heldAtSignIn) allIn.complete();
+    }
+
+    final subs = <StreamSubscription<Object?>>[
+      there.homes.listen((m) {
+        if (took.isCompleted) return;
+        if (m['dir'] == 'err' && m['about'] == 'home') return took.complete(false);
+        if (m['dir'] != 'home' || m['a'] != signer.id) return;
+        if (m['ok'] == true) return took.complete(true);
+        // Too busy to check it just now: given again once, a moment on.
+        if (m['err'] == 'busy' && again) {
+          again = false;
+          unawaited(Future<void>.delayed(busyAgain, () => there.sayHandles({'dir': 'home', 'rec': rec.toJson()})));
+          return;
+        }
+        took.complete(false);
+      }),
+      there.arrived.listen((a) {
+        _hub?.adopt(a.from ?? '', a.bytes, device: a.device);
+        adopted++;
+        tally();
+      }),
+    ];
+    void changed() {
+      tally();
+      if (took.isCompleted) return;
+      final now = there.state.value;
+      // Not reached, or refused (for a pass phrase, say): not tried again, so a relay that is down doesn't hold up the
+      // move by more than its first try. The app signs in there all the same once it has moved.
+      if (now == CarrierState.down) return took.complete(false);
+      if (now == CarrierState.up && !(there.relay?.fed ?? false)) took.complete(false);
+    }
+
+    there.state.addListener(changed);
+    try {
+      unawaited(there.start().catchError((Object _) {}));
+      final ok = await took.future.timeout(within, onTimeout: () => false);
+      final left = within - clock.elapsed;
+      if (there.state.value == CarrierState.up && left > Duration.zero) await allIn.future.timeout(left, onTimeout: () {});
+      return ok;
+    } finally {
+      there.state.removeListener(changed);
+      await there.stop().catchError((Object _) {});
+      for (final s in subs) {
+        await s.cancel();
+      }
+    }
+  }
 
   /// A friend's record ([rec], already checked): given to the relay now where they live on another, and again at
   /// every sign-in, so the relay can route to them. Lib/friends/buddies.dart gives only friends' and those this

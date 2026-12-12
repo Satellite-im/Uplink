@@ -259,12 +259,13 @@ class Wallet extends ChangeNotifier {
     _preferOwn = j?['own'] == true;
     client.onSession = _sessionChanged;
     client.onLate = _late;
-    await _loadOwn();
+    // Followed before the words are read: an account left while they are is heard of.
     if (_words == null) {
       try {
         _account = Account.instance..addListener(_accountChanged);
       } catch (_) {}
     }
+    await _loadOwn();
     _loaded = true;
     if (fresh || _pending.length != (waits is List ? waits.length : 0)) await _save();
     notifyListeners();
@@ -339,13 +340,22 @@ class Wallet extends ChangeNotifier {
   /// Makes the built-in wallet from the words again: as the wallet loads, and as the account changes.
   Future<void> refreshOwn() => _loadOwn();
 
+  /// Counted up each time the wallet is made again, or let go of: one still being made then is not kept.
+  int _ownReads = 0;
+
   Future<void> _loadOwn() async {
+    final read = ++_ownReads;
+    // Whose words are read, said before they are: an account left in the meantime is another.
+    _ownFor = _words == null ? _accountAddress() : null;
     List<String>? words;
     try {
       words = await (_words ?? () => Account.instance.walletWords())();
     } catch (_) {}
-    _ownFor = _words == null ? _accountAddress() : null;
     final made = words == null ? null : await OwnWallet.fromWords(words);
+    if (read != _ownReads) {
+      made?.forget();
+      return;
+    }
     if (made != null && made.address == _own?.address) {
       made.forget();
       return;
@@ -743,6 +753,7 @@ class Wallet extends ChangeNotifier {
   Future<void> shut() async {
     _account?.removeListener(_accountChanged);
     _account = null;
+    _ownReads++;
     _own?.forget();
     _own = null;
     _again?.cancel();

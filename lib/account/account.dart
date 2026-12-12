@@ -9,6 +9,7 @@ import 'dart:io' show Directory;
 import '../analytics/analytics.dart';
 import '../circles/circles.dart';
 import '../files/files_store.dart' show FilesStore;
+import '../files/folder_sync.dart' show FolderSync;
 import '../friends/buddies.dart';
 import '../friends/friends.dart';
 import '../inbox/account_helper.dart' show AccountHelper;
@@ -134,6 +135,10 @@ class Account extends ChangeNotifier {
   /// any, for an install from before devices kept when they joined, was taken).
   void _newDevice() => store.set('acct_device', NetCrypto.hex(NetCrypto.randomBytes(16)));
 
+  /// Counted up each time this device leaves its account ([_forgetHere]): a start over kept from before is let go of
+  /// ([Recovery]), since what it keeps holds the account's words.
+  int _left = 0;
+
   /// This device's number under the account (32 hex digits), what the devices list knows it by.
   String get device {
     var d = store.choice('acct_device', '');
@@ -203,6 +208,7 @@ class Account extends ChangeNotifier {
     store.set('acct_sealed', sealed);
     store.set('acct_joined', '${DateTime.now().millisecondsSinceEpoch}');
     unknownHere = false;
+    if (store.choice(Me.keptNotFor, '').isNotEmpty) store.set(Me.keptNotFor, '');
     // Why the device had started again with nothing (StandaloneCalls.noteKey), said on the welcome until now.
     if (store.choice('acct_note', '').isNotEmpty) store.set('acct_note', '');
     notifyListeners();
@@ -337,7 +343,8 @@ class Account extends ChangeNotifier {
   static String get _platform => Sms.browser ? 'web' : PlatformInfo.isAndroid ? 'android' : PlatformInfo.isIOS ? 'ios' : PlatformInfo.isMacOS ? 'macos' : PlatformInfo.isWindows ? 'windows' : 'linux';
 
   /// Lists this device under the account; the account's devices as they then are.
-  Future<List<AccountDevice>> _addDevice(Uint8List key, String address) async {
+  Future<List<AccountDevice>> _addDevice(Uint8List key, String address, {String? number}) async {
+    final device = number ?? this.device;
     final m = await relay.ask(_signed('acct-devices', 'devices', (seed: Uint8List(0), key: key, address: address), {
       // With its name on the hub (GMFB-53), which the hub vouches for in what the account sends its own name.
       'add': {'d': device, 'n': profiles.deviceName, 'p': _platform, if (HubCarrier.device.isNotEmpty) 'h': HubCarrier.device},
@@ -854,7 +861,6 @@ class Account extends ChangeNotifier {
 
   /// Whether the relay still has this device under the account; where it does not, this device forgets the account.
   Future<void> check() async {
-    final address = this.address;
     if (address == null) return;
     // Asked as the app starts, before the hub it goes through is made (Net.start reads the identity first): it used to
     // fail there every time, unsaid, so the backup was never sealed again and a device taken off was never told.
@@ -865,7 +871,25 @@ class Account extends ChangeNotifier {
     try {
       // Signed in before devices kept when they joined: from now (a removal signed before it is an old one).
       if (store.choice('acct_joined', '').isEmpty) store.set('acct_joined', '${DateTime.now().millisecondsSinceEpoch}');
-      final m = await relay.ask({'dir': 'acct-hello', 'a': address, 'd': device, if (HubCarrier.device.isNotEmpty) 'h': HubCarrier.device});
+      // The address and the number as they are now, read together: they change together ([Recovery._switch]).
+      final address = this.address;
+      if (address == null) return;
+      var device = this.device;
+      Future<Map<String, dynamic>> hello() => relay.ask({'dir': 'acct-hello', 'a': address, 'd': device, if (HubCarrier.device.isNotEmpty) 'h': HubCarrier.device});
+      var m = await hello();
+      // Not listed, and a start over made here stopped half way: a build before this gave the device its new number
+      // before the new account's address, so it asked after the old account with a number that account never had, and
+      // took itself for removed (the audit of 2026-12-12). Asked again with the number the old account does list it by,
+      // and that answer is the one gone by: where it was removed, it is not listed by that one either.
+      if (m['known'] == false && m['moved'] is! Map) {
+        final was = await Recovery._numberBefore(port, address);
+        if (was != null && was != device) {
+          device = was;
+          m = await hello();
+        }
+      }
+      // Moved to other keys while the relay was asked (a start over switched): the answer is of the account before.
+      if (this.address != address) return;
       // The account moved to new keys from another device (relay/lib/accounts.dart, stage 2 of
       // docs/COMPROMISE_RECOVERY.md): its list is gone with it, so this device isn't on it, but it is very likely the
       // person's own, with history worth keeping. Nothing is forgotten; the move is taken (lib/net/moves.dart), and
@@ -880,7 +904,7 @@ class Account extends ChangeNotifier {
       if (m['known'] == true && m['hm'] == false && keepsWords) {
         try {
           final keys = await _keys();
-          await _addDevice(keys.key, keys.address);
+          if (keys.address == address) await _addDevice(keys.key, keys.address, number: device);
         } catch (_) {}
       }
       if (m['known'] == false) {
@@ -943,14 +967,39 @@ class Account extends ChangeNotifier {
   bool _checking = false;
 
   Future<void> _forgetHere() async {
+    _left++;
+    // The account's keys this run holds in memory go first, and at once: the one its devices seal copies to each
+    // other with (and with it the account's own room and the local network's links to its other devices), and the one
+    // the synced entries are sealed with. They stayed until the app was closed, so a device removed from the account
+    // went on reading and writing as it (the audit of 2026-12-12).
+    _forgetKeysInMemory();
+    // And the account's drive, My files, made from the first of them: stopped before anything here waits.
+    final p = profiles;
+    final drive = p is AccountLeavesDrive ? (p as AccountLeavesDrive).leaveDrive().catchError((_) {}) : null;
     store.set('acct_address', '');
     store.set('acct_sealed', '');
     store.set('acct_mode', '');
     store.set('acct_pw_auto', '');
+    // The key the lists kept on the relay are sealed with (deleted, archived: Me.keep), which the account's backup
+    // carries to its other devices. A new one is made if this install keeps a list again.
+    // Not under the account's own name, though, which a device taken off the list keeps (Me.keptNotFor).
+    try {
+      store.set(Me.keptNotFor, NetKeys.fromScalar(await port.identityExport()).id);
+    } catch (_) {}
+    if (store.choice('kept_key', '').isNotEmpty) store.set('kept_key', '');
     await port.secretKeep(_words, '');
     await port.secretKeep(_pwKey, '');
+    // And what a start over made here keeps (lib/account/recovery.dart): the old words and the new.
+    try {
+      if ((await port.secretRead(Recovery.secretName) ?? '').isNotEmpty) await port.secretKeep(Recovery.secretName, '');
+    } catch (_) {}
     // What a browser keeps in the words' place, and a computer its phone handed it.
     await port.secretKeep(Me.mineSecret, '');
+    // And again now that what they are read from is gone: a read begun in between made them anew.
+    _forgetKeysInMemory();
+    try {
+      await drive;
+    } catch (_) {}
     // Out of the account, this install is no longer whoever it was before signing in either (Voice.carryOver).
     await port.secretKeep(Voice.wasKey, '');
     // And this device's forward-secrecy prekeys and what it knew of others' (GMFB-26): nothing of the account left.
@@ -1006,6 +1055,15 @@ class Account extends ChangeNotifier {
       if (store.choice(name, '').isNotEmpty) store.set(name, '');
     }
     notifyListeners();
+  }
+
+  void _forgetKeysInMemory() {
+    try {
+      Net.instance.forgetMine();
+    } catch (_) {}
+    try {
+      Me.instance.forgetCurlKey();
+    } catch (_) {}
   }
 
   /// Signs this device out: taken off the account's list, the words forgotten here, and a new identity of its own in
@@ -1446,7 +1504,13 @@ abstract class AccountTakesIn {
 }
 
 /// The app's own: the profile in Settings › Me, the friends list and the circles.
-class AppAccountProfiles implements AccountProfiles, AccountTakesIn {
+/// A profile that lets go of the account's drive as this device leaves the account ([Account._forgetHere]): the app's
+/// own. Apart from [AccountProfiles], so a stand-in for that need not have it.
+abstract class AccountLeavesDrive {
+  Future<void> leaveDrive();
+}
+
+class AppAccountProfiles implements AccountProfiles, AccountTakesIn, AccountLeavesDrive {
   /// The app's own, but for a test's [home] (in place of [appFolder]), [files] and [networks]: a test must never delete
   /// what the computer running it keeps.
   AppAccountProfiles({String? home, FilesStore? files, List<InboxNetwork>? networks}) : _home = home, _files = files, _networks = networks;
@@ -1585,6 +1649,17 @@ class AppAccountProfiles implements AccountProfiles, AccountTakesIn {
   /// computer, lib/desktop/gm_web.dart), deleted with everything else of the person's on a device of its own ([wipe]),
   /// after each network has signed itself out where it has a way to (Telegram logs out, Signal unlinks).
   static const otherNetworkFolders = ['tdlib', 'signal', 'whatsapp', 'matrix', 'gmessages'];
+
+  /// My files (lib/files/drive.dart), whose seed and signing key are made from the account's copy key: what goes up
+  /// or comes down stops and leaves the queue, and neither its page nor the folder synced with it reads it again.
+  @override
+  Future<void> leaveDrive() async {
+    if (Sms.browser) return;
+    try {
+      if (_files == null && FolderSync.here) FolderSync.instance.driveGone();
+    } catch (_) {}
+    await (_files ?? FilesStore.instance).leaveDrives();
+  }
 
   @override
   Future<void> wipe() async {

@@ -233,7 +233,8 @@ class CircleMembersList extends StatelessWidget {
     final t = context.tokens;
     final circles = Circles.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([circles, Voice.instance]),
+      // Who is here, not what they write: a message draws nobody again (Voice.people).
+      listenable: Listenable.merge([circles, Voice.instance.people]),
       builder: (context, _) {
         final c = circles.bySeed(seed);
         if (c == null) return Padding(padding: EdgeInsets.all(t.space(6)), child: Text('You left this circle.', textAlign: TextAlign.center, style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3'))));

@@ -1639,7 +1639,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   Widget _rail({bool panel = false, double footRoom = 0}) => ValueListenableBuilder<int>(
         valueListenable: archivedUnread,
         builder: (context, _, _) => ListenableBuilder(
-          listenable: Listenable.merge([Me.instance, Voice.instance, Buddies.instance, Circles.instance, MarketState.instance, InstalledPlugins.instance, Inbox.instance.changes, messagesUnread, Account.instance]),
+          // Not what is said in the spaces: each circle's ring follows its own counts (lib/ui/nav_rail.dart).
+          listenable: Listenable.merge([Me.instance, Voice.instance.shape, Buddies.instance, Circles.instance, MarketState.instance, InstalledPlugins.instance, Inbox.instance.changes, messagesUnread, Account.instance]),
           builder: (context, _) {
             final rings = _appRings(_archiveBadge);
             final files = _railFiles;
@@ -1825,7 +1826,8 @@ class AppShellState extends State<AppShell> with SingleTickerProviderStateMixin 
   Widget _pill({required bool upright}) => ValueListenableBuilder<int>(
         valueListenable: archivedUnread,
         builder: (context, _, _) => ListenableBuilder(
-          listenable: Listenable.merge([Me.instance, Voice.instance, Buddies.instance, Circles.instance, MarketState.instance, InstalledPlugins.instance, Inbox.instance.changes, messagesUnread]),
+          // What is said in the spaces changes nothing here: the Messages ring's count is [messagesUnread].
+          listenable: Listenable.merge([Me.instance, Voice.instance.shape, Buddies.instance, Circles.instance, MarketState.instance, InstalledPlugins.instance, Inbox.instance.changes, messagesUnread]),
           builder: (context, _) {
             // A circle in the list's place: its own dock, Home first (lib/ui/circles/circle_dock.dart).
             // Not where every page has the same navigation (NavStyle.unified): the app's own rings stay.

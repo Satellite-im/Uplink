@@ -575,6 +575,19 @@ async fn by_hand(n: u8) -> Endpoint {
     Endpoint::builder(presets::Minimal).secret_key(SecretKey::from_bytes(&[n; 32])).bind().await.expect("an endpoint")
 }
 
+/// [`by_hand`], with a socket at `from` and no other: what it sends comes from that address. One at every address may
+/// send from any of this machine's, whichever address it dials.
+async fn by_hand_from(n: u8, from: Ipv4Addr) -> Endpoint {
+    Endpoint::builder(presets::Minimal)
+        .secret_key(SecretKey::from_bytes(&[n; 32]))
+        .clear_ip_transports()
+        .bind_addr((from, 0))
+        .expect("an address")
+        .bind()
+        .await
+        .expect("an endpoint")
+}
+
 /// A node's address as iroh dials it, from its id and the addresses of a hint.
 fn at(node: [u8; 32], hint: &Hint) -> EndpointAddr {
     EndpointAddr::from_parts(EndpointId::from_bytes(&node).unwrap(), hint.addresses.iter().map(|a| TransportAddr::Ip(a.parse().unwrap())))
@@ -1223,7 +1236,7 @@ async fn how_often_a_caller_turned_away_learns_an_address() {
 async fn up_with(n: u8, limits: Limits, helper: Option<&iroh::RelayMap>, helpers: Vec<String>) -> Dev {
     let mut dev = Dev::new(n);
     let config = Config { secret: dev.secret, helpers, helpers_only: false };
-    dev.node.start_with(config, TestSetup { helper: helper.cloned(), limits: Some(limits), network: None });
+    dev.node.start_with(config, TestSetup { helper: helper.cloned(), limits: Some(limits), ..TestSetup::default() });
     dev.came_up().await;
     dev
 }

@@ -230,13 +230,20 @@ class _IslandState extends State<_Island> with SingleTickerProviderStateMixin {
   /// (lib/ui/name_tags.dart), drawn crisp on the island's own tone, a step clear of its top and foot, and made smaller
   /// to fit [room], never cut, as it was on the frame the island replaced; plain where you wear none, in your name
   /// effect, and cut short where the foot has no room for all of it.
-  Widget _name(Tokens t, Me me, double room, double gap) {
+  ///
+  /// It stands still unless [moving], which is the pointer over your face and name, or the keyboard on them: it is on
+  /// every screen, and a nameplate that moves redraws itself and the window thirty times a second for as long as it
+  /// is shown (lib/ui/ion_name.dart; Matt, 2026-12-11: "Still until you point at it"). A phone has no pointer, so
+  /// there it is still at the foot; on your card, your profile and in chats it moves as before.
+  Widget _name(Tokens t, Me me, double room, double gap, {required bool moving}) {
     final name = me.shownName.isEmpty ? 'You'.t : me.shownName;
     return Padding(
       padding: EdgeInsetsDirectional.only(start: gap),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: room),
-        child: nameplateStyle(me.cosmetics.nameplate) != null
+        child: MovesOnlyWhen(
+          moving: moving,
+          child: nameplateStyle(me.cosmetics.nameplate) != null
             ? SizedBox(
                 key: const ValueKey('island-plate'),
                 height: ProfilePanel.heightOf(t) - t.space(1) * 2,
@@ -247,6 +254,7 @@ class _IslandState extends State<_Island> with SingleTickerProviderStateMixin {
                 ),
               )
             : NameEffectText(name, key: const ValueKey('island-name'), id: me.cosmetics.name, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: t.color('app-ink'), height: 1.25)),
+        ),
       ),
     );
   }
@@ -368,7 +376,7 @@ class _IslandState extends State<_Island> with SingleTickerProviderStateMixin {
             };
             // Your name, on the nameplate you wear or plain: what the island shows while it holds nothing else, and
             // until it has grown over it.
-            final name = _grow.isCompleted ? null : _name(t, me, room, gap);
+            final name = _grow.isCompleted ? null : _name(t, me, room, gap, moving: false);
             // Between your face and Settings while the island grows, has grown or draws back: your name drawn out,
             // a step at a time, as what the island holds is drawn in, laid out at the width it will have. Each is
             // known by its key, so what the island holds is the same thing (a call's beat, a status being written)
@@ -419,7 +427,7 @@ class _IslandState extends State<_Island> with SingleTickerProviderStateMixin {
                     // At rest a nameplate is as it draws itself, past its own box where it does: nothing cuts it.
                     builder: (context, state) => Row(mainAxisSize: MainAxisSize.min, children: [
                       _face(t, state, me, mode),
-                      if (between == null && name != null) name,
+                      if (between == null && name != null) _name(t, me, room, gap, moving: state.hovered || state.focused),
                     ]),
                   ),
                   ?between,

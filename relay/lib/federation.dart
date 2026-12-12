@@ -694,7 +694,7 @@ class Federation {
   /// who keeps the usernames.
   /// [moves]: the identities that moved to new keys, said to every linked relay and learnt from them.
   void bind({required bool? Function(String to, String from, List<int> packet) deliver, required bool Function(String id) isHere, bool Function(String id)? knows, bool Function(String hello)? ownNumber, Handles? handles, Moves? moves}) {
-    _moves = moves;
+    _moves = moves?..near = _strangerMoves.remove;
     _deliver = deliver;
     _isHere = isHere;
     _knows = knows ?? isHere;
@@ -1655,13 +1655,13 @@ class Federation {
   /// count of checks ([perHour] an hour: an install's own, or a linked relay's; and a quarter of [checksASecond] in
   /// any second, half for a relay at a checked address, so no one giver can use up a second), then everyone's
   /// ([checksASecond]), and only then the signature.
-  String _takeRecord(Object? json, {required String from, bool byOwner = false, int? perHour}) {
+  String _takeRecord(Object? json, {required String from, bool byOwner = false, int? perHour, String place = ''}) {
     if (json is! Map) return 'shape';
     final a = json['a'], n = json['n'], s = json['s'];
     // A move (`m`, the app's docs/COMPROMISE_RECOVERY.md, section 2): not part of what the record signs, it checks
     // itself, and is the old identity's, whatever becomes of the record it came with.
     final m = json['m'];
-    if (m is Map && a is String && m['o'] == a) _takeMove(m, from: from, perHour: perHour);
+    if (m is Map && a is String && m['o'] == a) _takeMove(m, from: from, perHour: perHour, place: place);
     // The very record held already needs no checking again: what an app says at every sign-in.
     if (a is String && n is int && s is String && s.length <= 128) {
       try {
@@ -1741,6 +1741,14 @@ class Federation {
     if (moves == null || entry is! Map) return false;
     final now = _now();
     if (!_meter(who).records.take(now, const Duration(minutes: 1), recordsAMinute)) return false;
+    return _mayCheckMove(who, entry, link.url != null ? checksAnHour * 10 : checksAnHour);
+  }
+
+  /// [_mayTakeMove] past the count of records, which a move that came in a home record was under already: [hourly] is
+  /// that relay's count of checks.
+  bool _mayCheckMove(String who, Map entry, int hourly) {
+    final moves = _moves!;
+    final now = _now();
     var fresh = 0;
     for (final s in [entry['move'], entry['contest']]) {
       if (s == null) continue;
@@ -1760,7 +1768,7 @@ class Federation {
     }
     final own = _checks.remove('relay:$who') ?? _Checks();
     _checks['relay:$who'] = own;
-    if (!own.hour.take(now, const Duration(hours: 1), link.url != null ? checksAnHour * 10 : checksAnHour, by: fresh)) {
+    if (!own.hour.take(now, const Duration(hours: 1), hourly, by: fresh)) {
       mine.back(fresh);
       _movesByAll.back(fresh);
       return false;
@@ -1791,13 +1799,28 @@ class Federation {
     return max(othersLeast, homes.maxOthers ~/ 16);
   }
 
-  /// A move that came in a home record ([_takeRecord]): one known already costs nothing; any other is checked (two
-  /// signatures) under the giver's count of checks and everyone's this second, as a record is, and passed over past them.
-  void _takeMove(Map m, {required String from, int? perHour}) {
+  /// A move that came in a home record ([_takeRecord]): one known already costs nothing. Any other is held to what it
+  /// would be had it come by itself (found by the contracts' second audit, 2026-12-12: none of it was, so moves made up
+  /// for nobody were kept for good and said on to every relay): an install's ([place]: where it is) to what one place
+  /// may say in a day, and one from a relay this one doesn't keep to what such a relay may ([_takeStranger]).
+  void _takeMove(Map m, {required String from, int? perHour, String place = ''}) {
     final moves = _moves;
     if (moves == null) return;
     final had = moves.of(m['o'] as String);
-    if (had != null && (had.move.sameAs(m) || (had.contest?.sameAs(m) ?? false))) return;
+    // Known: nothing to take, but one heard only from afar is this relay's own once someone here, or a relay it keeps,
+    // says it.
+    if (had != null && (had.move.sameAs(m) || (had.contest?.sameAs(m) ?? false))) {
+      if (had.far && (!from.startsWith('relay:') || _keptGiver(from.substring(6)))) moves.take(m, place: place);
+      return;
+    }
+    if (from.startsWith('relay:')) {
+      final who = from.substring(6);
+      if (!_keptGiver(who)) {
+        final entry = {'move': m};
+        if (_mayCheckMove(who, entry, perHour ?? checksAnHour)) _takeStranger(entry, who);
+        return;
+      }
+    }
     final now = _now();
     final own = _checks.remove(from) ?? _Checks();
     _checks[from] = own;
@@ -1806,7 +1829,29 @@ class Federation {
       own.hour.back();
       return;
     }
-    moves.take(m);
+    moves.take(m, place: place);
+  }
+
+  /// Whether the relay [_whoOf] names [who] is one this relay keeps linked ([_kept]).
+  bool _keptGiver(String who) => who.startsWith('u:') && config.keep.contains(who.substring(2));
+
+  /// Takes [entry]'s statements from [who], a relay this one doesn't keep, once [_mayTakeMove] or [_mayCheckMove] lets
+  /// it. What such a relay says is never said on ([tellMove]): not now, as the hub hears of it, nor later.
+  void _takeStranger(Map entry, String who) {
+    final old = entry['move'] is Map ? (entry['move'] as Map)['o'] : null;
+    final known = old is String && _moves?.of(old) != null;
+    _movesQuiet = true;
+    try {
+      _moves?.merge(entry, from: who);
+    } finally {
+      _movesQuiet = false;
+    }
+    if (old is String && !known && _moves?.of(old) != null) {
+      _strangerMoves.add(old);
+      while (_strangerMoves.length > strangerMovesMost) {
+        _strangerMoves.remove(_strangerMoves.first);
+      }
+    }
   }
 
   // --- what an app says -------------------------------------------------------------------------------------------------
@@ -1822,7 +1867,7 @@ class Federation {
         // Its own record, or a friend's so this relay can route to them: kept where it checks out and is newer.
         final rec = said['rec'];
         final a = rec is Map && rec['a'] is String ? rec['a'] as String : null;
-        final took = _takeRecord(rec, from: id, byOwner: true);
+        final took = _takeRecord(rec, from: id, byOwner: true, place: place);
         if (took == 'kept' || took == 'held') {
           // Its own, where the box holds this relay's usernames: given there too (_giveToDirectory).
           if (a == id) _giveToDirectory(a!);
@@ -2295,7 +2340,7 @@ class Federation {
     while (link.gave.length > 4000) {
       link.gave.remove(link.gave.first);
     }
-    _tell(link, {'fed': 'home', 'rec': {...rec.toJson(), 'm': ?_moves?.statementOf(a)}});
+    _tell(link, {'fed': 'home', 'rec': {...rec.toJson(), 'm': ?_moveGiven(a)}});
   }
 
   // --- identities that moved to new keys (moves.dart; the app's docs/COMPROMISE_RECOVERY.md, sections 4 and 9) -------
@@ -2303,6 +2348,13 @@ class Federation {
   /// How far back the moves said to a relay as it links reach: one down longer than this learns of an older one the
   /// first time anything passes for the old id (its record carries the move, and a packet to it is refused `retired`).
   static const movesSaidBack = Duration(days: 31);
+
+  /// The move that goes with [a]'s record to another relay: none this relay has only from one it doesn't keep, as for
+  /// [tellMove] (a relay that keeps this one would take it as this one's own word).
+  Map<String, Object>? _moveGiven(String a) {
+    final e = _moves?.of(a);
+    return e == null || e.far || _strangerMoves.contains(a) ? null : e.move.json;
+  }
 
   /// Says [e] to every relay linked now: `{"fed": "move", "entry": <MoveEntry.toJson>}`. A relay this one keeps linked
   /// takes all of it; any other only its statements, which check themselves.
@@ -3145,25 +3197,10 @@ class Federation {
         final entry = m['entry'];
         if (!trusted && !_mayTakeMove(link, who, entry)) return;
         link.used = _now();
+        if (!trusted) return _takeStranger(entry as Map, who);
+        _moves?.merge(entry, trusted: true, authority: config.roomHome.isNotEmpty && link.url == config.roomHome, from: who);
         final old = entry is Map && entry['move'] is Map ? (entry['move'] as Map)['o'] : null;
-        final known = old is String && _moves?.of(old) != null;
-        // What a relay that isn't kept says is never said on ([tellMove]): not now, as the hub hears of it, nor later.
-        _movesQuiet = !trusted;
-        try {
-          _moves?.merge(entry, trusted: trusted, authority: trusted && config.roomHome.isNotEmpty && link.url == config.roomHome, from: who);
-        } finally {
-          _movesQuiet = false;
-        }
-        if (old is String) {
-          if (trusted) {
-            _strangerMoves.remove(old);
-          } else if (!known && _moves?.of(old) != null) {
-            _strangerMoves.add(old);
-            while (_strangerMoves.length > strangerMovesMost) {
-              _strangerMoves.remove(_strangerMoves.first);
-            }
-          }
-        }
+        if (old is String) _strangerMoves.remove(old);
       case 'home':
         // A record it gives: to show whom it speaks for, or where someone lives. Checked like any other, under that
         // relay's own counts; one too many to check just now is remembered, so a packet from them is answered busy.
@@ -3387,7 +3424,8 @@ class Federation {
     // tell its sender (`retired`). Nothing is taken from it either, whoever passes it on.
     final moves = _moves;
     if (moves != null && moves.retired(to)) {
-      _tell(link, {'fed': 'move', 'entry': moves.of(to)!.toJson()..remove('holder')});
+      // (One this relay has only from a relay it doesn't keep is not said to one it does: [_moveGiven].)
+      if (!_kept(link) || _moveGiven(to) != null) _tell(link, {'fed': 'move', 'entry': moves.of(to)!.toJson()..remove('holder')});
       return nak('retired');
     }
     if (moves != null && moves.retired(from)) return nak('refused');

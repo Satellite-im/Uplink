@@ -1,0 +1,37 @@
+Resolving dependencies...
+Got dependencies!
+{"protocolVersion":"0.1.1","runnerVersion":null,"pid":4242,"type":"start","time":0}
+{"suite":{"id":0,"platform":"vm","path":"/work/uplink/test/circle_keys_test.dart"},"type":"suite","time":0}
+{"test":{"id":1,"name":"loading /work/uplink/test/circle_keys_test.dart","suiteID":0,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":1}
+{"suite":{"id":2,"platform":"vm","path":"/work/uplink/test/relay_host_limits_test.dart"},"type":"suite","time":2}
+{"test":{"id":3,"name":"loading /work/uplink/test/relay_host_limits_test.dart","suiteID":2,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":2}
+{"suite":{"id":4,"platform":"vm","path":"/work/uplink/test/plugins/translate_test.dart"},"type":"suite","time":3}
+{"test":{"id":5,"name":"loading /work/uplink/test/plugins/translate_test.dart","suiteID":4,"groupIDs":[],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":3}
+{"count":3,"time":4,"type":"allSuites"}
+
+[{"event":"test.startedProcess","params":{"vmServiceUri":null}}]
+{"testID":1,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":1000}
+{"group":{"id":6,"suiteID":0,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":3,"line":null,"column":null,"url":null},"type":"group","time":1001}
+{"group":{"id":7,"suiteID":0,"parentID":6,"name":"keys","metadata":{"skip":false,"skipReason":null},"testCount":3,"line":12,"column":3,"url":"file:///work/uplink/test/circle_keys_test.dart"},"type":"group","time":1001}
+{"test":{"id":8,"name":"(setUpAll)","suiteID":0,"groupIDs":[6],"metadata":{"skip":false,"skipReason":null},"line":10,"column":3,"url":"file:///work/uplink/test/circle_keys_test.dart"},"type":"testStart","time":1001}
+{"testID":8,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":1010}
+{"test":{"id":9,"name":"keys a new member is handed the key","suiteID":0,"groupIDs":[6,7],"metadata":{"skip":false,"skipReason":null},"line":14,"column":5,"url":"file:///work/uplink/test/circle_keys_test.dart"},"type":"testStart","time":1010}
+{"testID":9,"result":"success","skipped":false,"hidden":false,"type":"testDone","time":1130}
+{"test":{"id":10,"name":"keys a stranger is refused","suiteID":0,"groupIDs":[6,7],"metadata":{"skip":false,"skipReason":null},"line":30,"column":5,"url":"file:///work/uplink/test/circle_keys_test.dart"},"type":"testStart","time":1130}
+{"testID":10,"error":"Expected: <true>\n  Actual: <false>\n  at file:///work/uplink/test/circle_keys_test.dart:40","stackTrace":"package:matcher fail\n","isFailure":true,"type":"error","time":1180}
+{"testID":10,"error":"a second error, after the first","stackTrace":"","isFailure":false,"type":"error","time":1185}
+{"testID":10,"messageType":"print","message":"said along the way","type":"print","time":1186}
+{"testID":10,"result":"failure","skipped":false,"hidden":false,"type":"testDone","time":1190}
+{"test":{"id":11,"name":"keys live: on a real relay","suiteID":0,"groupIDs":[6,7],"metadata":{"skip":true,"skipReason":"live: set UPLINK_LIVE=1"},"line":50,"column":5,"url":"file:///work/uplink/test/circle_keys_test.dart"},"type":"testStart","time":1190}
+{"testID":11,"messageType":"skip","message":"Skip: live: set UPLINK_LIVE=1","type":"print","time":1191}
+{"testID":11,"result":"success","skipped":true,"hidden":false,"type":"testDone","time":1191}
+{"testID":3,"error":"Failed to load \"/work/uplink/test/relay_host_limits_test.dart\":\nCompilation failed for testPath=/work/uplink/test/relay_host_limits_test.dart","stackTrace":"","isFailure":false,"type":"error","time":1500}
+{"testID":3,"result":"error","skipped":false,"hidden":true,"type":"testDone","time":1500}
+{"testID":5,"result":"success","skipped":false,"hidden":true,"type":"testDone","time":1600}
+{"group":{"id":12,"suiteID":4,"parentID":null,"name":"","metadata":{"skip":false,"skipReason":null},"testCount":2,"line":null,"column":null,"url":null},"type":"group","time":1600}
+{"test":{"id":13,"name":"a message is translated","suiteID":4,"groupIDs":[12],"metadata":{"skip":false,"skipReason":null},"line":8,"column":3,"url":"file:///work/uplink/test/plugins/translate_test.dart"},"type":"testStart","time":1600}
+{"testID":13,"result":"error","skipped":false,"hidden":false,"type":"testDone","time":1650}
+{"test":{"id":14,"name":"a run cut short","suiteID":4,"groupIDs":[12],"metadata":{"skip":false,"skipReason":null},"line":20,"column":3,"url":"file:///work/uplink/test/plugins/translate_test.dart"},"type":"testStart","time":1700}
+{"test":{"id":15,"name":"(tearDownAll)","suiteID":0,"groupIDs":[6],"metadata":{"skip":false,"skipReason":null},"line":null,"column":null,"url":null},"type":"testStart","time":1710}
+{"testID":15,"error":"a tear-down that throws","stackTrace":"","isFailure":false,"type":"error","time":1720}
+{"testID":15,"result":"error","skipped":false,"hidden":true,"type":"testDone","time":1720}

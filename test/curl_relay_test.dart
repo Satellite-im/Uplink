@@ -285,6 +285,50 @@ void main() {
     expect(late.choice('curl_gone', ''), '');
   });
 
+  // The second audit of the bridges, 2026-12-12: the account went on keeping the old token, and never had the new one.
+  test('signed out and in again while the relay is away: the new sign-in takes the old one\'s place once it is back', () async {
+    final keys = NetKeys.generate();
+    Future<Me> device() async {
+      final hub = HubCarrier(url: 'ws://127.0.0.1:$port/hub', signer: KeysSigner(keys));
+      await hub.start();
+      await _until(() => hub.state.value == CarrierState.up, reason: hub.problem);
+      final me = Me.forTest();
+      await me.start(MemoryMeStore(), ChangeNotifier(), () => hub);
+      return me;
+    }
+
+    final me = await device();
+    final t0 = DateTime.now().millisecondsSinceEpoch - 60000;
+    await me.curlKeep({
+      'v': 1,
+      'entries': {
+        'discord': {'cookies': {'token': 'old-token'}, 'at': t0, 'from': 'Phone'},
+      },
+    });
+    final folder = Directory('${dir.path}/away')..createSync();
+    File('${folder.path}/session.json').writeAsStringSync('{"token":"new-token"}');
+    final n = AccountHelper(discordService, link: () async => _Helper(linked: true), folder: folder.path);
+    await n.start(AppState());
+    await _until(() => n.state == InboxState.ready);
+    final app = AppState()
+      ..set('curl_mine_discord', '$t0')
+      ..set('curl_seen_discord', CurlSync.hashForTest({'token': 'old-token'}));
+    // A Me with no way to the relay: every question of it fails.
+    var away = true;
+    final nowhere = Me.forTest();
+    final sync = CurlSync.forTest(networks: () => [n], me: () => away ? nowhere : me)..app = app;
+    addTearDown(() => sync.app = null);
+    await sync.unshare('discord').timeout(const Duration(seconds: 30));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await sync.share('discord', {'token': 'new-token'}).timeout(const Duration(seconds: 30));
+    expect(app.choice('curl_gone', ''), startsWith('discord:'), reason: 'the old one is still to be removed');
+    away = false;
+    await sync.pull().timeout(const Duration(seconds: 10));
+    final kept = ((await me.curlKept(strict: true))!['entries'] as Map)['discord'] as Map;
+    expect(kept['cookies'], {'token': 'new-token'});
+    expect(app.choice('curl_gone', ''), '');
+  });
+
   test('a phone hands its paired computer the sign-ins it holds and those the account keeps', () async {
     final keys = NetKeys.generate();
     final hub = HubCarrier(url: 'ws://127.0.0.1:$port/hub', signer: KeysSigner(keys));

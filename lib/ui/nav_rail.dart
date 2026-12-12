@@ -41,6 +41,8 @@ import 'dialup/dialup.dart';
 import 'nav_bar.dart';
 import 'profile_bubble.dart';
 import 'rail_order.dart';
+import '../voice/channels.dart' show Voice;
+import 'watched.dart';
 import 'workspace/workspace_screen.dart' show WorkspaceFace, workspaceInk;
 
 export 'rail_order.dart' show RailOrder;
@@ -150,8 +152,6 @@ class NavRail extends StatelessWidget {
           name: c.name,
           open: c.seed == openCircle,
           circle: c,
-          unread: Circles.instance.unread(c),
-          mentions: Circles.instance.mentions(c),
           menu: () => onCircleMenu(c),
         ),
       for (final w in workspaces)
@@ -159,8 +159,6 @@ class NavRail extends StatelessWidget {
           name: w.workspace.name,
           open: w.workspace.key == openWorkspace,
           workspace: w,
-          unread: w.unread,
-          mentions: w.mentions,
           menu: () => onWorkspaceMenu?.call(w),
         ),
     };
@@ -406,8 +404,13 @@ class _CircleRing extends StatelessWidget {
   /// The gap between the face and its halo, and the halo's width.
   static const gap = 3.0, halo = 2.0;
 
+  /// Its counts are its own to follow: a message in one circle draws that circle's ring again, where its count is
+  /// another, and no more of the rail.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      Watched(listenable: Voice.instance, of: () => [Circles.instance.unread(circle), Circles.instance.mentions(circle)], builder: _ring);
+
+  Widget _ring(BuildContext context) {
     final t = context.tokens;
     final ring = t.len('app-rail-ring');
     final circles = Circles.instance;

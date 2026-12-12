@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/ai/qwen.dart' show fetchFileInto;
 import 'package:ghost_messaging/inbox/helper_store.dart';
 
 /// The helpers a computer fetches (lib/inbox/helper_store.dart; Matt, 2026-12-11: "make them download into the app"):
@@ -27,6 +28,12 @@ void main() {
       asked++;
       final range = request.headers.value(HttpHeaders.rangeHeader);
       final from = range == null ? 0 : int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)!.group(1)!);
+      // As the standard has it: nothing after the end is asked for in vain.
+      if (from >= served.length) {
+        request.response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+        await request.response.close();
+        return;
+      }
       request.response.statusCode = from > 0 ? HttpStatus.partialContent : HttpStatus.ok;
       request.response.add(served.sublist(from));
       await request.response.close();
@@ -148,5 +155,66 @@ void main() {
     await going;
     expect(seen, isNotEmpty);
     expect(seen.every((p) => p >= 0 && p <= 1), isTrue);
+  });
+
+  // The second audit of the bridges, 2026-12-12.
+  test('changed after one start, it is not run at the next, in the same run of the app', () async {
+    final s = store();
+    final path = (await s.ensure('signal'))!;
+    await File(path).writeAsBytes([...helper]..[5] ^= 0xff);
+    expect(await s.ensure('signal'), path);
+    expect(File(path).readAsBytesSync(), helper);
+    expect(asked, 2);
+  });
+
+  test('quit after the last of it came: what is here is checked, and nothing is asked for', () async {
+    final s = store();
+    final part = File('${root.path}/signal/${s.pin('signal')!.sha256}/signal-sidecar.part');
+    await part.create(recursive: true);
+    await part.writeAsBytes(helper);
+    final path = await s.ensure('signal');
+    expect(File(path!).readAsBytesSync(), helper);
+    expect(File(path).statSync().mode & 0x49, 0x49);
+    expect(asked, 0);
+    // As long, and not the file: thrown away, and fetched whole at the next try.
+    await File(path).delete();
+    await part.writeAsBytes([...helper]..[1] ^= 1);
+    expect(await s.ensure('signal'), isNull);
+    expect(part.existsSync(), isFalse);
+    expect(await s.ensure('signal'), path);
+    // Longer than the file is begun again.
+    await File(path).delete();
+    await part.writeAsBytes([...helper, 1, 2, 3]);
+    expect(await s.ensure('signal'), path);
+  });
+
+  test('a server with nothing after what is here is asked for all of it', () async {
+    final at = '${root.path}/some';
+    await File('$at.part').writeAsBytes([...helper, 1]);
+    await fetchFileInto('http://127.0.0.1:${server.port}/x', at, got: (_, _) {}, stop: () => false);
+    expect(File('$at.part').readAsBytesSync(), helper);
+    expect(asked, 2);
+  });
+
+  test('a kept helper that was never made to run is made so', () async {
+    final s = store();
+    final path = (await s.ensure('signal'))!;
+    Process.runSync('/bin/chmod', ['644', path]);
+    expect(await s.ensure('signal'), path);
+    expect(File(path).statSync().mode & 0x49, 0x49);
+    expect(asked, 1);
+  });
+
+  test('a server that sends more than the file is stopped', () async {
+    served = List.filled(30 << 20, 7);
+    final s = store();
+    var most = 0;
+    final part = File('${root.path}/signal/${s.pin('signal')!.sha256}/signal-sidecar.part');
+    await fetchFileInto('http://127.0.0.1:${server.port}/x', part.path.replaceAll('.part', ''), most: helper.length, got: (got, _) => most = got, stop: () => false);
+    expect(most, lessThan(10 << 20), reason: 'the piece that went over, and no more of the 30 MB');
+    expect(part.lengthSync(), most);
+    expect(await s.ensure('signal'), isNull);
+    expect(s.error('signal'), contains('not the file'));
+    expect(root.listSync(recursive: true).whereType<File>(), isEmpty);
   });
 }

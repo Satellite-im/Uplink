@@ -56,6 +56,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, sta
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sdkRoute } from './lib/sdk_route.mjs';
 import { APP_DIR, APP_HOST, APP_HUB, appPolicy, policyOf } from './lib/web_site.mjs';
 
 /** The headers both of the app's addresses send (test/web_build_test.dart and relay/test/web_app_test.dart hold to it). */
@@ -323,7 +324,7 @@ ${RENAMES}
 		header Referrer-Policy "strict-origin-when-cross-origin"
 		file_server
 	}
-	handle {
+${sdkRoute(SITE)}	handle {
 		root * ${SITE}
 		header Cache-Control "no-cache"
 		header X-Content-Type-Options "nosniff"
@@ -479,7 +480,7 @@ ${RENAMES}
 	handle @main {
 		redir https://${DOMAIN}{uri}
 	}
-	handle {
+${sdkRoute(SITE)}	handle {
 		root * ${SITE}
 		header Cache-Control "no-cache"
 		header X-Content-Type-Options "nosniff"

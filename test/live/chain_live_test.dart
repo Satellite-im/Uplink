@@ -645,7 +645,9 @@ void main() {
       expect((await readN(circlePass, 'MAX_FEE_BPS()')).toInt(), 1000);
       expect((await readN(circlePass, 'MAX_PERIODS()')).toInt(), 3650);
       expect(await readN(circlePass, 'FOREVER()'), PaidAccess.forever);
-      expect(await readW(circlePass, 'SPEND_TYPEHASH()'), '0x${NetCrypto.hex(SpendReceipt.typeHash)}');
+      // The receipt it takes, as the app chooses it: one that names its post, but for the passes from before those.
+      final before = OwnChain.circlePassesBefore.contains(circlePass.toLowerCase());
+      expect(await readW(circlePass, 'SPEND_TYPEHASH()'), '0x${NetCrypto.hex(before ? SpendReceipt.typeHashBefore : SpendReceipt.typeHash)}');
       final domain = await readW(circlePass, 'domainSeparator()');
       expect(domain, _s(_d, 'circlePass.domainSeparator'));
       expect('0x${NetCrypto.hex(Eip712.domainSeparator(name: 'Uplink Circle Pass', version: '1', chainId: Testnet.chainId, verifyingContract: OwnChain.circlePass!))}', domain);

@@ -39,9 +39,11 @@ minutes, every 20 seconds only while the web of relays is open (`OfficialRelays.
 is hidden. Through Tor or a hop it goes as before, by the tunnel's own client. In the app at rest: the pill
 refreshed once in a minute and no connection to a relay was left open. Finished askings no longer leave their objects
 in the heap: none more of `_HttpClient`, `_RawSecureSocket` or `_NativeSocket` alive after five minutes, where
-each round left twenty of each. The same fault is
-in every HTTPS request the app makes that times out mid-handshake (`lib/net/tunnel/tunnel.dart:334`,
-`SecureSocket.startConnect`); that file is the E2E session's and is left for it.
+each round left twenty of each. The same fault was
+in every HTTPS request the app makes that times out mid-handshake (`Tunnel.connect`, `SecureSocket.startConnect`),
+and in those through Tor, a hop or the VPN, whose cancelling did nothing at all: **fixed too** on branch `e2e-suite`
+(`lib/net/tunnel/give_up.dart`, `test/tunnel_test.dart`), where giving up closes the connection however far it has
+come. The app's own updates go by dart:io's plain client (`directClient`), a request now and then, and are as before.
 
 
 `lib/net/official_relays.dart` asks all 20 relays how they stand every 20 seconds for as long as the title bar's relay
@@ -70,6 +72,28 @@ one, timing the answer's first byte as now); a timeout round the whole asking th
 check far less often than every 20 seconds once the pill has its answer, and none while the window is hidden.
 
 ### 2. Every message that arrives rebuilds every screen that listens to voice (proven)
+
+**Fixed 2026-12-12** (`test/perf_rooms_test.dart`). A room tells its words (messages, edits, deletions,
+reactions, votes, files on their way) apart from the rest of it: `HangoutRoom.shape` is told of everything else, and
+`Voice.people` of every room's. Anything not known to be only words still tells both, so a screen that follows the
+shape can miss nothing but words. Each part of the window now listens to what it shows: the members' list, the
+composer, the space's page and the shell to the shapes; a ring on the rail, the conversation list and the circle's
+list to Voice, drawing again only where a count or a last line of theirs is another (`lib/ui/watched.dart`). In the
+chat and in the circle's list a row is kept while what it draws is the same (`DrawnFor`). What arrives in the chat
+on the screen is marked read at once, not a frame later, which had drawn all of it twice.
+
+Widgets built again for each message, in a test of the app's own window (1400 by 900, three circles, twelve people
+in the space, sixty messages held), the same test on the code before and after:
+
+| | Before | After |
+|---|---|---|
+| In the space | 4,701 | 265 |
+| On Home, the space not shown | 742 | 42 |
+
+In the space the chat is 187 of those (the message, and the one before it, whose place in its run changes) and the
+circle's list 76 (its space's row, for the last line); the rail, the members, the composer, the page and the shell
+are none. On Home it is the circle's ring. Not measured again: the installed app's frame times with these in it. The
+figures below and the first fix's are as they were measured then.
 
 **Partly fixed 2026-12-11** (`test/space_history_test.dart`): `Voice.shape` says everything Voice says but a
 room's own news and what is read, and what follows a call and reads nothing of a room listens there (the call's
@@ -138,6 +162,24 @@ of the time and the GPU queue busy throughout. What was on its screen is not kno
 call left open), finding 2 (the live suite's accounts talking in Break Uplink) or something not yet found. Its
 footprint was about 700 MB. The test app shows none of it at rest (below), so the next step is to look at that
 window when it happens.
+
+**Very probably explained, and fixed on branch `island-plate-rest` 2026-12-12** (`test/ion_name_test.dart`,
+`test/profile_island_test.dart`; Matt: "Still until you point at it"). 0.13.62 (pid 94550) used 81% of a core from
+its start, 97% when looked at: the raster thread about 45%, the Dart thread 17%, the Metal queues 25%. A third of
+the raster thread's samples are a picture of blurred paths made into an image on every frame
+(`DlDeferredImageGPUImpeller::SnapshotDisplayList`), the rest the whole window drawn again; the sample of 0.13.61
+above has the same third. Only the worn pieces do that: a nameplate, frame or name effect that moves redraws its
+picture at every tick of `IonClock` (`lib/ui/fx_cache.dart`, `lib/ui/ion_name.dart`, 30 a second), and the clock
+ran for as long as one was mounted, in front or not. The foot of the sidebar has shown the nameplate you wear on
+every screen since 2026-12-09, so for an account whose plate moves it never stopped. Not proven to the widget: the
+build's Dart frames have no names (no dSYM of it was kept) and the screen was not seen.
+
+What changed: the clock runs only while the app is in front, and goes on from where it stopped; and the name at the
+foot (the island's, and the bevelled look's panel's) stands still unless the pointer or the keyboard is on your face
+and name. A phone has no pointer, so there it is still. In the test, pictures of the plate made a second: 0 at rest
+and 0 behind another window, 30 pointed at, which is what it was at rest before. Plates in chats, on your card and
+in profiles move as before, so a chat with a moving plate in view still draws 30 times a second while Uplink is in
+front. Not measured in a built app.
 
 ### 5. Opening things rebuilds three times what it builds
 

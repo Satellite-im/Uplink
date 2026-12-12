@@ -42,9 +42,15 @@ import 'sha256.dart';
 /// An app from before this (0.9.4 and earlier) never says any `acct-` message, and nothing it does say is answered
 /// differently: the hub sends these here and everything else where it went before.
 class Accounts {
-  Accounts({this.dataDir, this.handles, this.moves, DateTime Function()? now, this.verbose = false, this.approval = false, Random? random})
+  Accounts({this.dataDir, this.handles, this.moves, DateTime Function()? now, this.verbose = false, this.approval = false, int? newADay, int? most, int? megabytes, Random? random})
       : _now = now ?? DateTime.now,
+        newADay = _over0(newADay, newAccountsADay),
+        most = _over0(most, maxAccounts),
+        megabytes = _over0(megabytes, defaultMegabytes),
         _random = random ?? Random.secure();
+
+  /// A limit as set, or [otherwise] where it isn't a number over 0: a slip in the env file never shuts everyone out.
+  static int _over0(int? set, int otherwise) => set != null && set > 0 ? set : otherwise;
 
   /// Whether a sign-in by password with no texted code waits for a device already signed in to approve it
   /// (GHOST_ACCT_APPROVAL=1). Off, everything is answered as it was before approvals.
@@ -137,7 +143,7 @@ class Accounts {
 
   /// [maxAccounts]: the most accounts kept. [maxDevices]: the most devices signed in to one account. [skew]: how far
   /// from this server's clock the time in a signed body may be.
-  static const maxAccounts = 200000;
+  static const maxAccounts = 2000;
   static const maxDevices = 20;
 
   /// The most an `acct-devices` body may be: the app's are a couple of hundred bytes (a device's number, a name of 60
@@ -170,10 +176,22 @@ class Accounts {
 
   /// What one place may add to the accounts kept in a day: bytes of blobs, and accounts made (M19: identities and
   /// addresses cost nothing, and 2,049 made-up accounts were all of [maxBytes], after which nobody could make one).
-  /// An account is a few kilobytes, so a place makes hundreds a day inside this; the whole takes a month of such
-  /// places to fill.
-  static const putBytesADayAPlace = 8 << 20;
-  static const newAccountsADayAPlace = 1000;
+  /// Most accounts are a few kilobytes, the largest 128.
+  static const putBytesADayAPlace = 2 << 20;
+  static const newAccountsADayAPlace = 100;
+
+  /// What everyone together may add in a day (UTC): accounts made and their blobs; and, counted apart so that a flood
+  /// of made-up ones leaves it alone, how much those already here may grow (the relay's second audit, 2026-12-12: one
+  /// address is a place of its own through each relay, so a share for each place alone held nobody). On 2026-12-12 the
+  /// main relay kept 160 accounts in 1.8 MB, and the most made in a day were 51.
+  ///
+  /// [newADay] is a setting (GHOST_ACCT_NEW_A_DAY), and the bytes those made in a day may be go with it, [eachNew] for
+  /// each; how much those here may grow goes with [megabytes].
+  final int newADay;
+  static const newAccountsADay = 500;
+  static const eachNew = 8 << 10;
+  int get newBytesADay => max(newADay * eachNew, 2 * maxBlob);
+  int get growthADay => maxBytesForNew ~/ 4;
 
   /// `acct-hello` from one place in an hour (L21: it was not counted at all, and says whether an address has an
   /// account). A device asks once as it starts.
@@ -195,10 +213,24 @@ class Accounts {
   static const passedFor = Duration(minutes: 10);
 
   /// All the blobs kept, in bytes: identities and addresses cost nothing to make, so [maxAccounts] alone would let one
-  /// person fill the server's memory and disk.
-  static const maxBytes = 256 << 20;
+  /// person fill the server's memory and disk. They are all in memory, on a relay that may have 300 MB for everything,
+  /// so it is what fits there (it was 256 MB). New accounts stop at [maxBytesForNew]: what is past it is for those
+  /// already here. They can always sign in, and save what takes no more room; and, up to [maxBytesAtAll], past every
+  /// other limit, a backup that is small whole ([alwaysKept]) or has grown by a little today ([alwaysGrows]): the same
+  /// things sealed again are seldom the same length.
+  ///
+  /// [megabytes] (GHOST_ACCT_MB) is where new accounts stop, and the rest goes with it; [most] (GHOST_ACCT_MOST) is how
+  /// many there may be. How far each can go is in README.md, "Accounts' limits".
+  final int megabytes, most;
+  static const defaultMegabytes = 16;
+  int get maxBytesForNew => megabytes << 20;
+  int get maxBytes => maxBytesForNew * 3 ~/ 2;
+  int get maxBytesAtAll => maxBytesForNew * 5 ~/ 2;
+  static const alwaysKept = 4 << 10;
+  static const alwaysGrows = 1 << 10;
 
-  /// address (lower case) -> {id, key, bind, pw, pwv, seed, at, devices: [{d, n, p, at, seen}]}
+  /// address (lower case) -> {id, key, bind, pw, pwv, seed, at, devices: [{d, n, p, at, seen}]}; `over` on one waiting
+  /// for the account at that address to move to it ([_mayStartOver]).
   final Map<String, Map<String, Object?>> _accounts = {};
   // The hub's name for an identity -> its account's address.
   final Map<String, String> _byId = {};
@@ -302,6 +334,93 @@ class Accounts {
       // Counts that can't be read are counts started again: said, and nothing else stops for it.
       stderr.writeln('account-tries.json could not be read ($e): the counts of guesses start again.');
     }
+  }
+
+  /// What everyone together has added today ([newAccountsADay], [newBytesADay], [growthADay]), by the day (UTC). Counted
+  /// again from the accounts' own days as the relay starts ([load]), but for what was grown.
+  String _today = '';
+  int _madeToday = 0, _madeBytesToday = 0, _grownToday = 0;
+
+  /// How much each account here has grown today, by address.
+  final Map<String, int> _grewToday = {};
+
+  /// The setting that keeps an account more, of [size], from being taken; null where there is room.
+  String? _fullForNew(int size, DateTime now) {
+    _newDay(now);
+    return _accounts.length >= most
+        ? 'GHOST_ACCT_MOST ($most)'
+        : _bytes + size > maxBytesForNew
+            ? 'GHOST_ACCT_MB ($megabytes)'
+            : _madeToday >= newADay || _madeBytesToday + size > newBytesADay
+                ? 'GHOST_ACCT_NEW_A_DAY ($newADay)'
+                : null;
+  }
+
+  /// Whether the install [id], whose account is here, may make the account it is about to move to ([size]) when no more
+  /// are taken: someone starting over with new keys puts the new account first, over the old identity's connection, and
+  /// says the move after (the app's lib/account/recovery.dart), and whoever has the old keys must not be able to keep
+  /// them there by using up the day's accounts. One at a time, no bigger than the old one but for a little, and held
+  /// with it (`over`: the old one's address) until its `acct-move` ends the old one; one made so makes none itself
+  /// until then.
+  ///
+  /// Only an account [startsOverAfter] old may, and all those waiting are [growthADay] at most: else made-up accounts,
+  /// each making one more, doubled what is kept in a moment, and left nobody here room to save.
+  bool _mayStartOver(String id, int size, DateTime now) {
+    final old = _byId[id], a = _accounts[old];
+    if (old == null || a == null || a['over'] != null || size > _sizeOf(a) + alwaysGrows || _bytes + size > maxBytesAtAll) return false;
+    if ('${a['at'] ?? ''}'.compareTo(now.toUtc().subtract(startsOverAfter).toIso8601String().substring(0, 10)) > 0) return false;
+    var waiting = size;
+    for (final x in _accounts.values) {
+      if (x['over'] == null) continue;
+      if (x['over'] == old) return false;
+      waiting += _sizeOf(x);
+    }
+    return waiting <= growthADay;
+  }
+
+  static const startsOverAfter = Duration(days: 7);
+
+  static bool _sameKilobyte(int was, int size) => (was + 1023) >> 10 == (size + 1023) >> 10;
+
+  /// Whether the account at [address] may grow by [bytes], to [size].
+  bool _roomToGrow(String address, int bytes, int size, DateTime now) {
+    _newDay(now);
+    if (bytes <= 0) return true;
+    // The same kilobyte, rounded up: always, however full. It can add up to no more than that one kilobyte for good.
+    if (_sameKilobyte(size - bytes, size)) return true;
+    if (_bytes + bytes <= maxBytes && _grownToday + bytes <= growthADay) return true;
+    if (_bytes + bytes <= maxBytesAtAll && (size <= alwaysKept || (_grewToday[address] ?? 0) + bytes <= alwaysGrows)) return true;
+    _full('accounts may only grow a little', 'GHOST_ACCT_MB ($megabytes)');
+    return false;
+  }
+
+  void _made(int size) {
+    _madeToday++;
+    _madeBytesToday += size;
+  }
+
+  void _grew(String address, int bytes) {
+    if (bytes <= 0) return;
+    _grownToday += bytes;
+    _grewToday[address] = (_grewToday[address] ?? 0) + bytes;
+  }
+
+  final Set<String> _saidFull = {};
+
+  /// Said once a day for each limit, for whoever keeps the relay: a person was turned away, and the [setting] that
+  /// raises it.
+  void _full(String what, String setting) {
+    if (!_saidFull.add(setting)) return;
+    stderr.writeln('accounts: WARNING: $what today: the limit is $setting in the env file (README.md, "Accounts\' limits"). ${_accounts.length} kept in ${_bytes >> 10} KB; today $_madeToday made in ${_madeBytesToday >> 10} KB, and those here grew by ${_grownToday >> 10} KB.');
+  }
+
+  void _newDay(DateTime now) {
+    final day = now.toUtc().toIso8601String().substring(0, 10);
+    if (day == _today) return;
+    _today = day;
+    _madeToday = _madeBytesToday = _grownToday = 0;
+    _grewToday.clear();
+    _saidFull.clear();
   }
 
   /// Whether [place] may add [bytes] to the accounts today, an account made with them where [made]; counted where so.
@@ -579,7 +698,8 @@ class Accounts {
     final f = _file;
     if (f == null || !f.existsSync()) return;
     try {
-      final all = (jsonDecode(f.readAsStringSync()) as Map)['accounts'] as Map;
+      final whole = KeptWhole.read(f) as Map;
+      final all = whole['accounts'] as Map;
       final read = <String, Map<String, Object?>>{};
       for (final e in all.entries) {
         final a = (e.value as Map).cast<String, Object?>();
@@ -591,7 +711,11 @@ class Accounts {
         _byId[e.value['id'] as String] = e.key;
         _bytes += _sizeOf(e.value);
       }
-      final tombs = (jsonDecode(f.readAsStringSync()) as Map)['tombs'];
+      _newDay(_now());
+      for (final a in _accounts.values) {
+        if (a['at'] == _today && a['over'] == null) _made(_sizeOf(a));
+      }
+      final tombs = whole['tombs'];
       if (tombs is Map) {
         for (final e in tombs.entries) {
           final t = (e.value as Map).cast<String, Object?>();
@@ -628,9 +752,8 @@ class Accounts {
 
   /// Written at once where nothing was written in the last five seconds, else in five. The whole file is written each
   /// time: while all the accounts are under [writtenHerePast] that is done here, before the answer, as it always was
-  /// (a few milliseconds); past it the words are made and the file written off this thread ([KeptWhole.soon]). With
-  /// every blob there may be the file is a quarter of a gigabyte, and it was put into words on the relay's one thread
-  /// at every change (audit of 2026-12-11, M19).
+  /// (a few milliseconds); past it the file is written off this thread ([KeptWhole.soon]): it was put into words on the
+  /// relay's one thread at every change (audit of 2026-12-11, M19).
   static const writtenHerePast = 1 << 20;
 
   void _changed() {
@@ -808,11 +931,24 @@ class Accounts {
             if (had?['gone'] != null) 'gone': had!['gone'],
             // And the sign-ins waiting out their days ([laterFor]): a backup brought up to date ends none of them.
             if (had?['late'] != null) 'late': had!['late'],
+            if (had?['over'] != null) 'over': had!['over'],
           };
           final grows = _sizeOf(record) - (had == null ? 0 : _sizeOf(had));
-          if ((had == null && _accounts.length >= maxAccounts) || _bytes + grows > maxBytes) return err('No more accounts can be made on this server just now.');
-          // One place's share of what all the accounts may be, a day (M19).
-          if (!_mayPut(place, grows, had == null, now)) return err('Too many accounts were made or grown from where you are today. Try again tomorrow.');
+          if (had != null && !_roomToGrow(address, grows, _sizeOf(record), now)) return err('This server has no room for a bigger backup just now. Try again tomorrow.');
+          // Room for one more, and (M19) within its place's share of what all the accounts may be, a day; else only for
+          // someone here already who is starting over.
+          final full = had == null ? _fullForNew(grows, now) : null;
+          final share = full == null && (_mayPut(place, grows, had == null, now) || (had != null && _sameKilobyte(_sizeOf(had), _sizeOf(record))));
+          final over = had == null && !share && _mayStartOver(id, grows, now);
+          if (over) {
+            record['over'] = _byId[id];
+          } else if (full != null) {
+            _full('no more accounts are taken', full);
+            return err('No more accounts can be made on this server just now.');
+          } else if (!share) {
+            return err('Too many accounts were made or grown from where you are today. Try again tomorrow.');
+          }
+          if (!over) had == null ? _made(grows) : _grew(address, grows);
           _bytes += grows;
           _accounts[address] = record;
           _byId[identity] = address;
@@ -1018,9 +1154,17 @@ class Accounts {
             final proof = {'body': said['body'], 'sig': said['sig']};
             // Counted in [maxBytes] with the account's blobs. Where the server is full the device is still taken off the
             // list, and its removal not kept: it then does what a removed device did before removals were kept.
-            if (_bytes + _goneSize({remove: proof}) <= maxBytes) gone[remove] = proof;
-            while (gone.length > maxDevices) {
-              gone.remove(gone.keys.first);
+            // And in the day's growth, the place's too, as a bigger backup is: twenty of them are forty kilobytes.
+            final kept = {...gone, remove: proof};
+            while (kept.length > maxDevices) {
+              kept.remove(kept.keys.first);
+            }
+            final grows = _goneSize(kept) - _goneSize(a['gone']);
+            if (_bytes + grows <= maxBytes && _roomToGrow(address, grows, _sizeOf(a) + grows, now) && _mayPut(place, grows, false, now)) {
+              gone
+                ..clear()
+                ..addAll(kept);
+              _grew(address, grows);
             }
           }
           if (remove is String) list.removeWhere((x) => x['d'] == remove);
@@ -1125,6 +1269,7 @@ class Accounts {
           _bytes -= _sizeOf(a);
           _accounts.remove(address);
           _byId.remove(a['id']);
+          if (next?['over'] == address) next!.remove('over');
           _tombs[address] = tomb;
           _tombById[a['id'] as String] = address;
           _tombTo[to] = address;

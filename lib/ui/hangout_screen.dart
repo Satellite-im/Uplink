@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import '../app_seen.dart';
 
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback, HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey, TextCapitalization;
 import 'package:flutter/widgets.dart';
 import 'package:glacier/glacier.dart';
@@ -108,6 +109,7 @@ import '../scheduled.dart' show ScheduleTarget;
 import '../l10n/words.dart';
 import '../analytics/analytics.dart';
 import '../typing.dart';
+import 'watched.dart';
 
 /// A hangout: its chat, who is in it, and its call (Matt, 2026-11-15: "add a chat to hangouts so the whole group can
 /// send messages to the hangout as well as voice and video"; roles: "Implement a permissions system similar to
@@ -277,11 +279,12 @@ class _HangoutScreenState extends State<HangoutScreen> {
     // (lib/ui/window_title.dart).
     // In this space's call the page is the call's: nothing floats over it while it is on the screen (GMFB-64).
     return WindowTitle(name: widget.channel.name, child: ListenableBuilder(
-      listenable: v,
+      listenable: v.shape,
       builder: (context, page) => CallPageMark(on: v.session?.channel.room == widget.channel.room && !widget.inSidebar, child: page!),
       child: ListenableBuilder(
       // The recorder too: Record call's icon in the header goes to Stop as it starts.
-      listenable: Listenable.merge([v, ?room, CallRecorder.instance, OpenSpaces.instance]),
+      // Nothing of the messages, which the chat in it draws by itself: the room's shape, not the room.
+      listenable: Listenable.merge([v.shape, ?room?.shape, Circles.instance, CallRecorder.instance, OpenSpaces.instance]),
       builder: (context, _) {
         final s = v.session?.channel.room == widget.channel.room ? v.session : null;
         // In the call on a narrow phone: the call's page is the page (space_design.dart).
@@ -480,7 +483,7 @@ class _HangoutStageState extends State<HangoutStage> {
     final room = _room ?? v.hangoutFor(widget.channel);
     final media = v.media;
     return ListenableBuilder(
-      listenable: Listenable.merge([v, ?room, ?media?.remote, ?media?.localVideo, ?media?.localScreen, ?v.session, OpenSpaces.instance]),
+      listenable: Listenable.merge([v.shape, ?room?.shape, ?media?.remote, ?media?.localVideo, ?media?.localScreen, ?v.session, OpenSpaces.instance]),
       builder: (context, _) {
         final s = v.session?.channel.room == widget.channel.room ? v.session : null;
         final chat = room == null ? const SizedBox.shrink() : HangoutChat(room: room);
@@ -838,14 +841,18 @@ class _HangoutChatState extends State<HangoutChat> {
   }
 
   /// What is shown here is read: its unread mark in the list goes (Voice.markRead), and a mention in it is not
-  /// notified while it is on the screen.
-  void _read() {
+  /// notified while it is on the screen. At once where a message has just come ([now]), so it is never counted as unread
+  /// and then not: the rail and the lists were drawn twice for each. After the frame from a build, where nothing may
+  /// tell the screens anything.
+  void _read({bool now = false}) {
     MentionAlerts.showing = widget.room.channel.seed;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    void read() {
       // Only in front of the person (lib/app_seen.dart): left open behind another window, what comes is unread until
       // they are back ([_frontChanged]).
       if (mounted && AppSeen.inFront) Voice.instance.markRead(widget.room.channel);
-    });
+    }
+
+    now && SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks ? read() : WidgetsBinding.instance.addPostFrameCallback((_) => read());
   }
 
   /// Back in front with the chat still open: what came meanwhile is read now. At once, not after the next frame as
@@ -859,7 +866,7 @@ class _HangoutChatState extends State<HangoutChat> {
   /// The room changed: what shows is read, the names people gave are kept, and who came and who left since the last
   /// change are noted (the newest 200). [first] is the call made as the page takes the room up.
   void _roomChanged({bool first = false}) {
-    _read();
+    _read(now: !first);
     final room = widget.room;
     for (final p in room.present.values) {
       if (p.name.isNotEmpty) _names[p.id] = p.name;
@@ -911,9 +918,33 @@ class _HangoutChatState extends State<HangoutChat> {
     return said.isNotEmpty ? said : (_names[id] ?? Voice.instance.nameOf(id));
   }
 
+  /// How many times anything but the room may have changed a message's row: the page round this, the theme and the rest
+  /// of what it stands in, this page's own state, the circles (whose roles colour the names). With [HangoutRoom.changes]
+  /// it is what a row is the same for, so a message that comes draws itself and the one beside it, and not every message
+  /// on the screen (docs/performance-audit-2.md, finding 2).
+  int _around = 0;
+  void _aroundChanged() => _around++;
+
+  @override
+  void setState(VoidCallback fn) {
+    _around++;
+    super.setState(fn);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _around++;
+  }
+
   @override
   void didUpdateWidget(HangoutChat old) {
     super.didUpdateWidget(old);
+    _around++;
+    if (old.circles != widget.circles) {
+      old.circles?.removeListener(_aroundChanged);
+      widget.circles?.addListener(_aroundChanged);
+    }
     if (old.room != widget.room) {
       old.room.removeListener(_roomChanged);
       _comings.clear();
@@ -931,6 +962,9 @@ class _HangoutChatState extends State<HangoutChat> {
   void initState() {
     super.initState();
     widget.room.addListener(_roomChanged);
+    // Before the list listens to them itself (build), so a change there is counted when it draws.
+    Circles.instance.addListener(_aroundChanged);
+    widget.circles?.addListener(_aroundChanged);
     Voice.instance.shape.addListener(_voiceChanged);
     AppSeen.follow();
     AppSeen.front.addListener(_frontChanged);
@@ -964,6 +998,8 @@ class _HangoutChatState extends State<HangoutChat> {
     AppSeen.front.removeListener(_frontChanged);
     if (MentionAlerts.showing == widget.room.channel.seed) MentionAlerts.showing = null;
     widget.room.removeListener(_roomChanged);
+    Circles.instance.removeListener(_aroundChanged);
+    widget.circles?.removeListener(_aroundChanged);
     Voice.instance.shape.removeListener(_voiceChanged);
     _scroll.dispose();
     super.dispose();
@@ -1224,6 +1260,8 @@ class _HangoutChatState extends State<HangoutChat> {
         // The space's own roles, and in a circle its roles too (lib/circles: CirclePerm.write; spaceMayWrite).
         final mayWrite = spaceMayWrite(room, circles: widget.circles);
         final (mineBg, mineInk) = myBubble(t, AppState.of(context));
+        // Where each message is now: a row keeps its place in the tree, and what it holds, as others come in under it.
+        final places = {for (final (i, row) in rows.indexed) if (row is HangoutMessage) row.id: going.length + i};
         final chat = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // The message the owner or an admin pinned, over everything (GMFB-134).
           _PinnedBar(room: room, onShow: _showMessage),
@@ -1276,6 +1314,7 @@ class _HangoutChatState extends State<HangoutChat> {
                       final row = rows[i - going.length];
                       return row is HangoutMessage ? row.id : (row is CircleSystemNote ? (row.kind, row.id, row.at) : row);
                     },
+                    findChildIndexCallback: (key) => key is ValueKey<String> && key.value.startsWith('row-') ? places[key.value.substring(4)] : null,
                     itemCount: going.length + rows.length,
                     itemBuilder: (context, i) {
                       if (i < going.length) return SpaceGoing(key: ValueKey('going-${going[i].id}'), room: room, message: going[i], uploads: _uploads);
@@ -1321,41 +1360,51 @@ class _HangoutChatState extends State<HangoutChat> {
                       // A system line beside it (lib/circles/welcome.dart) ends the run as a day's turn does.
                       final first = newDay || before == null || before.from != m.from || apart(m, before);
                       final last = after == null || !sameDay(after) || after.from != m.from || apart(after, m);
-                      final message = Poof(
-                        key: ValueKey('poof-${m.id}'),
-                        gone: _poofing.contains(m.id),
-                        side: AxisDirection.left,
-                        onDone: () {
-                          _poofing.remove(m.id);
-                          room.delete(m);
-                        },
-                        child: _Message(key: ValueKey(m.id), room: room, message: m, first: first, last: last, mineBg: mineBg, mineInk: mineInk, flat: flat, onDelete: () => setState(() => _poofing.add(m.id)), onEdit: () => _startEdit(m), onReply: () => _startReply(m), onThread: () => _openThread(m, write: true), onMention: _mentionPressed, onPerson: _openPerson),
-                      );
                       // Its thread's line under it, where it has one (GMFB-36): on the left under the words.
                       final thread = threads[m.id];
-                      final shown = thread == null
-                          ? message
-                          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              message,
-                              ThreadLine(
-                                count: thread.count,
-                                who: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name,
-                                words: thread.last.text.isEmpty ? thread.last.what : thread.last.text,
-                                face: (size) => SpaceFace(room: room, id: thread.last.from, name: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name, size: size),
-                                at: DateTime.fromMillisecondsSinceEpoch(thread.last.at),
-                                indent: t.lenOf('2rem') + t.space(2) + t.space(3),
-                                // The thread open beside the chat: its line held down.
-                                open: openThreadId == m.id,
-                                onOpen: () => _openThread(m),
-                              ),
-                            ]);
-                      // A snooze's reminder asked for it: its row is found under this key (scrollToShown).
-                      final found = m.id == _shownId ? KeyedSubtree(key: _shownKey, child: shown) : shown;
-                      if (!newDay) return found;
-                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        DayTurn(dayHeading(at)),
-                        found,
-                      ]);
+                      final open = openThreadId == m.id, sought = m.id == _shownId, puffing = _poofing.contains(m.id);
+                      final day = newDay ? dayHeading(at) : null;
+                      // Drawn again only where something of its own changed: the message, its place in its run, its
+                      // thread, its day; or anything told round the messages ([_around], HangoutRoom.changes).
+                      return DrawnFor(
+                        key: ValueKey('row-${m.id}'),
+                        of: [room, m, first, last, flat, day, thread?.count, thread?.last, thread == null ? null : ago(DateTime.fromMillisecondsSinceEpoch(thread.last.at)), open, sought, puffing, mineBg, mineInk, t, room.changes, _around],
+                        builder: (context) {
+                          final message = Poof(
+                            key: ValueKey('poof-${m.id}'),
+                            gone: puffing,
+                            side: AxisDirection.left,
+                            onDone: () {
+                              _poofing.remove(m.id);
+                              room.delete(m);
+                            },
+                            child: _Message(key: ValueKey(m.id), room: room, message: m, first: first, last: last, mineBg: mineBg, mineInk: mineInk, flat: flat, onDelete: () => setState(() => _poofing.add(m.id)), onEdit: () => _startEdit(m), onReply: () => _startReply(m), onThread: () => _openThread(m, write: true), onMention: _mentionPressed, onPerson: _openPerson),
+                          );
+                          final shown = thread == null
+                              ? message
+                              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  message,
+                                  ThreadLine(
+                                    count: thread.count,
+                                    who: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name,
+                                    words: thread.last.text.isEmpty ? thread.last.what : thread.last.text,
+                                    face: (size) => SpaceFace(room: room, id: thread.last.from, name: thread.last.name.isEmpty ? Voice.instance.nameOf(thread.last.from) : thread.last.name, size: size),
+                                    at: DateTime.fromMillisecondsSinceEpoch(thread.last.at),
+                                    indent: t.lenOf('2rem') + t.space(2) + t.space(3),
+                                    // The thread open beside the chat: its line held down.
+                                    open: open,
+                                    onOpen: () => _openThread(m),
+                                  ),
+                                ]);
+                          // A snooze's reminder asked for it: its row is found under this key (scrollToShown).
+                          final found = sought ? KeyedSubtree(key: _shownKey, child: shown) : shown;
+                          if (day == null) return found;
+                          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            DayTurn(day),
+                            found,
+                          ]);
+                        },
+                      );
                     },
                   ),
                   ),
@@ -1370,7 +1419,11 @@ class _HangoutChatState extends State<HangoutChat> {
               // typing in a space the chat and chatbar don't slide up above the keyboard"): the list above, being the rest
               // of the column, shrinks to make room and keeps its newest messages in view.
               padding: composerFootPadding(t, bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? MediaQuery.viewInsetsOf(context).bottom : widget.bottom + MediaQuery.paddingOf(context).bottom),
-              child: SpaceComposer(key: _composer, room: room, uploads: widget.uploads, circles: widget.circles, nameOf: _nameOf),
+              // The box is its own to draw (it follows the room's shape): a message that comes is nothing of it.
+              child: DrawnFor(
+                of: [room, widget.uploads, widget.circles, t, _around],
+                builder: (context) => SpaceComposer(key: _composer, room: room, uploads: widget.uploads, circles: widget.circles, nameOf: _nameOf),
+              ),
             ),
           ),
         ]);
@@ -2142,7 +2195,7 @@ class SpaceMembers extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return ListenableBuilder(
-      listenable: Listenable.merge([room, Voice.instance]),
+      listenable: Listenable.merge([room.shape, Voice.instance.people]),
       builder: (context, _) {
         final r = room.roster;
         final byRole = spacePeopleByRole(room, withCircle: true);
@@ -3427,7 +3480,9 @@ class SpaceComposerState extends State<SpaceComposer> {
     final room = widget.room;
     final circles = widget.circles ?? Circles.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([room, Circles.instance, if (widget.circles != null) widget.circles!]),
+      // The room's shape: what others write changes nothing in the box (what this person writes is told there too, for
+      // slow mode's wait).
+      listenable: Listenable.merge([room.shape, Circles.instance, if (widget.circles != null) widget.circles!]),
       builder: (context, _) {
         // Its circle taken out of the blend: said in the box's place (lib/ui/circles/blend_ui.dart).
         if (room.outOfBlend) return BlendOutFoot(channel: room.channel, circles: widget.circles);

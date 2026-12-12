@@ -26,6 +26,8 @@ import 'message_card.dart';
 import 'plugin_note.dart';
 import 'space_reactions.dart';
 import 'space_history.dart';
+import 'seal_check.dart' show sealsAtOnce, signSeal;
+import 'space_seals.dart';
 import 'polls.dart';
 import '../analytics/analytics.dart';
 import '../typing.dart';
@@ -121,6 +123,8 @@ class HangoutRoom extends ChangeNotifier {
     _loadUnsent();
     _loadUsernames();
     _loadWorn();
+    _loadTombs();
+    _loadSigning();
   }
 
   /// The most messages a device keeps of one space's chat: a month of it, as the relay keeps (relay/lib/hub.dart
@@ -256,6 +260,8 @@ class HangoutRoom extends ChangeNotifier {
         _unread.add((from: from, bytes: bytes, reaction: reaction));
         if (_unread.length > 200) _unread.removeAt(0);
         onBlendKeyMissing?.call();
+        // The screen says it waits ([waitingForKey]).
+        if (_unread.length == 1) notifyListeners();
       }
       _plain = o.plain;
       return o.clear;
@@ -271,6 +277,7 @@ class HangoutRoom extends ChangeNotifier {
       _unread.add((from: from, bytes: bytes, reaction: reaction));
       if (_unread.length > 200) _unread.removeAt(0);
       k.missing(circle);
+      if (_unread.length == 1) notifyListeners();
     }
     return o.clear;
   }
@@ -341,9 +348,11 @@ class HangoutRoom extends ChangeNotifier {
     }
   }
 
-  /// How many of what was said here wait to go, for a test.
+  /// How many of what was said here wait to go, for a test: those being signed first ([_signing]) among them, since
+  /// what is said while the relay can't be reached is found so only once it is signed and tried (the live suite's
+  /// "written by Sam offline", counted the moment it was written).
   @visibleForTesting
-  int get unsent => _unsent.length;
+  int get unsent => _unsent.length + _signing.where((w) => w.keep || w.reaction).length;
 
   /// Queues [what] until the circle's key comes.
   void _wait(Map<String, Object?> what, {bool keep = false, bool reaction = false}) {
@@ -381,6 +390,32 @@ class HangoutRoom extends ChangeNotifier {
     }
     notifyListeners();
   }
+  /// Everything the room says but its words: who is here and what they say of themselves, the roles, the description,
+  /// the pin, what the automod holds, the keys. Not a message, an edit, a deletion, a vote, a reaction or a file on its
+  /// way, of which a busy space has several a second; but told too where a message changes who is known to write here, or
+  /// is this person's own. For what draws the people or the rules and no message (the members, the composer); whatever
+  /// draws the words listens to the room itself, which tells both (docs/performance-audit-2.md, finding 2).
+  Listenable get shape => _shape;
+  final _RoomShape _shape = _RoomShape();
+
+  /// How many times the room has told anything but a message coming in: what is the same for a chat's rows while this
+  /// is, but for the new message and the rows beside it (lib/ui/hangout_screen.dart).
+  int get changes => _changes;
+  int _changes = 0;
+
+  @override
+  void notifyListeners() {
+    _changes++;
+    super.notifyListeners();
+    _shape.say();
+  }
+
+  /// The words changed and nothing else ([shape] isn't told); [came]: by messages coming in alone ([changes]).
+  void _said({bool came = false}) {
+    if (!came) _changes++;
+    super.notifyListeners();
+  }
+
   String name;
   String? username;
 
@@ -553,7 +588,9 @@ class HangoutRoom extends ChangeNotifier {
     final since = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
     final mine = [for (final m in messages) if (m.from == me && m.at >= since) m];
     for (final m in mine.length > resaidMost ? mine.sublist(mine.length - resaidMost) : mine) {
-      _say({'t': 'msg', ...m.toJson()}, keep: true);
+      // Its seals with it where they hold whole; none where its edit came unsigned (a seal that can't be checked would
+      // have it dropped).
+      _say({'t': 'msg', ...(m.handable ? m : m.copyWith(unsealed: true)).toJson()}, keep: true);
     }
     _askSync();
   }
@@ -744,6 +781,8 @@ class HangoutRoom extends ChangeNotifier {
       thread: thread,
       circle: channel.blend ? blendTag?.call() : null,
     ));
+    // As every other device will read it, and this one after a restart: what its seal covers is what they make of it.
+    m = HangoutMessage.fromJson(m.toJson(), me) ?? m;
     // What the automod would block isn't sent at all (the composer asks [automodRefuses] first, to say why); what it
     // would hold goes, shown here marked, and waits for a moderator everywhere else.
     final verdict = _ownVerdict(automodTextOf(m));
@@ -755,10 +794,223 @@ class HangoutRoom extends ChangeNotifier {
     }
     if (verdict != null) _heldMine(m.id);
     _add([m]);
-    _say({'t': 'msg', ...m.toJson()}, keep: true);
+    _sayMessage(m);
     _noteSaid();
     return true;
   }
+
+  /// Says [m], this device's own, to the room (kept by the hub for whoever is away), signed where this device can sign
+  /// as itself (lib/voice/space_seals.dart): the seal goes with it, and is kept with this device's copy so that it can
+  /// be handed on with the rest of the history.
+  void _sayMessage(HangoutMessage m) => _say({'t': 'msg', ...m.toJson()}, keep: true);
+
+  /// [m] as [change] makes it, where it is held, and saved.
+  void _changeMessage(String id, HangoutMessage Function(HangoutMessage x) change) {
+    var any = false;
+    final next = <HangoutMessage>[];
+    for (final x in messages) {
+      final y = x.id == id ? change(x) : x;
+      if (!identical(x, y)) any = true;
+      next.add(y);
+    }
+    if (!any) return;
+    messages = next;
+    store.keepMessages(channel.chatRoom, messages);
+    if (!_closedForPay) _said();
+  }
+
+  /// Who signs what this device says here: [signer], where its key is this device's own name in the room ([me]); null
+  /// where it isn't (it says then what it says unsigned, as an app from before did).
+  NetSigner? get _sealer {
+    final s = signer;
+    if (s == null) return null;
+    if (!identical(_sealerKey, s.publicKey)) {
+      _sealerKey = s.publicKey;
+      _sealerId = NetCrypto.idOf(s.publicKey);
+    }
+    return _sealerId == me ? s : null;
+  }
+
+  Uint8List? _sealerKey;
+  String? _sealerId;
+
+  /// What this device is signing as it goes, oldest first: each goes in the order it was said, once signed (a message,
+  /// then its edit). Signed as it goes rather than as it is said, so that what waits for the relay or the circle's key
+  /// waits as before ([_unsent], [_unsaid], with their limits) and is signed when it goes; and kept with the space's
+  /// other things (`:s`) until it has gone, so that the app closing meanwhile loses none of it: a restart signs it
+  /// again (circle_keys_test's restart with a hundred waiting caught both).
+  final List<({Map<String, Object?> what, bool keep, bool reaction})> _signing = [];
+  Future<void> _sealing = Future.value();
+  bool _signingNow = false;
+
+  /// The most kept to be signed: past it the oldest goes unsigned at once.
+  static const mostSigning = 200;
+
+  /// The longest one signature is waited for.
+  static const signingMost = Duration(seconds: 10);
+
+  /// What this device signs as it goes: its own messages, edits, deletions, votes and reactions (lib/voice/space_seals.dart).
+  static const signedKinds = {'msg', 'edit', 'del', 'vote', 'react'};
+
+  /// Whether [what], about to go, is to be signed first: one of [signedKinds], not signed yet, where this device can
+  /// sign as itself.
+  bool _toSign(Map<String, Object?> what) => signedKinds.contains(what['t']) && what['sl'] == null && _sealer != null;
+
+  /// Whether [what], sealed, goes with the SDK's signature too ([SpaceSeals.sdkPacket]): a deletion, which the SDK's
+  /// chat takes of what was written with it only where it is signed its way (a site's chat went on showing what a
+  /// moderator here had taken away: the live suite, 2026-12-12).
+  static bool _sdkToo(Map<String, Object?> what) => what['t'] == 'del' && what['sl'] != null;
+
+  /// [what], about to go, signed first ([_signNext]), then said as [_say] or [_sendReaction] says it, with its seal
+  /// (`sl`), the seal kept with this device's copy ([_sealedOwn]); unsigned where the signing fails.
+  void _sign(Map<String, Object?> what, {bool keep = false, bool reaction = false}) {
+    // A key held in Dart (a computer's, a test's) signs at once, so what is said goes as it is said, in its order with
+    // everything else, as it did before it was signed; one kept elsewhere (a phone's keystore) is waited for, and any
+    // in a browser, which signs apart from the page (lib/voice/seal_check_web.dart).
+    final s = _sealer;
+    if (sealsAtOnce && s is KeysSigner && _signing.isEmpty) {
+      String? seal;
+      try {
+        final bytes = _bytesOf(what);
+        if (bytes != null) seal = SpaceSeals.pack(s.publicKey, NetCrypto.sign(s.keys, bytes));
+      } catch (_) {}
+      if (seal != null) _sealedOwn(what, seal);
+      var out = seal == null ? what : {...what, 'sl': seal};
+      if (_sdkToo(out)) {
+        try {
+          final f = SpaceSeals.sdkFields(out, s.publicKey);
+          out = SpaceSeals.sdkPacket(out, f, NetCrypto.sign(s.keys, SpaceSeals.sdkBytes(channel.chatRoom, '${out['t']}', f)));
+        } catch (_) {}
+      }
+      return reaction ? _sendReaction(out, signed: true) : _say(out, keep: keep, signed: true);
+    }
+    _signing.add((what: what, keep: keep, reaction: reaction));
+    while (_signing.length > mostSigning) {
+      final w = _signing.removeAt(0);
+      w.reaction ? _sendReaction(w.what, signed: true) : _say(w.what, keep: w.keep, signed: true);
+    }
+    _keepSigning();
+    _signNext();
+  }
+
+  void _signNext() {
+    if (_signingNow || _signing.isEmpty) return;
+    _signingNow = true;
+    _sealing = () async {
+      try {
+        while (_signing.isNotEmpty && !_closedForPay) {
+          final w = _signing.first;
+          final s = _sealer;
+          String? seal;
+          var out = w.what;
+          try {
+            final bytes = s == null ? null : _bytesOf(w.what);
+            // The device's key may be the system's (Android's keystore, by a platform call): one that doesn't answer
+            // has what was said go unsigned, as a build from before says it, rather than not at all.
+            if (bytes != null) {
+              seal = SpaceSeals.pack(s!.publicKey, await signSeal(s, bytes).timeout(signingMost));
+              out = {...w.what, 'sl': seal};
+              if (_sdkToo(out)) {
+                final f = SpaceSeals.sdkFields(out, s.publicKey);
+                out = SpaceSeals.sdkPacket(out, f, await signSeal(s, SpaceSeals.sdkBytes(channel.chatRoom, '${out['t']}', f)).timeout(signingMost));
+              }
+            }
+          } catch (_) {}
+          // Gone from the list only now: a restart before this signs it again.
+          if (_closedForPay || _signing.isEmpty || !identical(_signing.first, w)) continue;
+          _signing.removeAt(0);
+          _keepSigning();
+          if (seal != null) _sealedOwn(w.what, seal);
+          w.reaction ? _sendReaction(out, signed: true) : _say(out, keep: w.keep, signed: true);
+        }
+      } finally {
+        _signingNow = false;
+      }
+    }();
+  }
+
+  void _keepSigning() {
+    final st = store;
+    if (st is HangoutVotesStore) (st as HangoutVotesStore).keepVotes('${channel.chatRoom}:s', jsonEncode([for (final w in _signing) {'w': w.what, 'k': w.keep, 'r': w.reaction}]));
+  }
+
+  /// Reads back what was being signed when the app last ran, and signs it.
+  void _loadSigning() {
+    final st = store;
+    if (st is! HangoutVotesStore) return;
+    try {
+      for (final j in jsonDecode((st as HangoutVotesStore).votesOf('${channel.chatRoom}:s') ?? '[]') as List) {
+        if (j is Map && j['w'] is Map) _signing.add((what: (j['w'] as Map).cast<String, Object?>(), keep: j['k'] == true, reaction: j['r'] == true));
+      }
+    } catch (_) {}
+    _signNext();
+  }
+
+  /// What this device signs for [what], one of its own frames, by its kind (lib/voice/space_seals.dart), as whoever
+  /// gets it will read it: a message's words as HangoutMessage.fromJson reads them, an edit's as `edit` is heard.
+  Uint8List? _bytesOf(Map<String, Object?> what) {
+    final room = channel.chatRoom, id = what['id'], at = what['at'];
+    switch (what['t']) {
+      case 'msg':
+        final m = HangoutMessage.fromJson(what.cast<String, dynamic>(), me);
+        if (m == null || m.edited != null) return null;
+        return SpaceSeals.messageBytes(room, me, what, SpaceSeals.wordsHash(m.text, m.mentions));
+      case 'edit':
+        final x = what['x'], ed = what['ed'];
+        if (id is! String || x is! String || ed is! int) return null;
+        final words = x.trim();
+        return SpaceSeals.editBytes(room, me, id, ed, SpaceSeals.wordsHash(words, Mention.checked(Mention.listFromJson(what['mn'], x), words)));
+      case 'del':
+        return id is String ? SpaceSeals.deleteBytes(room, me, id) : null;
+      case 'vote':
+        final p = what['p'], c = what['c'];
+        if (p is! String || c is! List || at is! int) return null;
+        return SpaceSeals.voteBytes(room, me, p, at, [for (final x in c.take(PollSpec.most)) if (x is int) x]);
+      case 'react':
+        final e = what['e'];
+        if (id is! String || e is! String || at is! int) return null;
+        return SpaceSeals.reactionBytes(room, me, id, e, what['on'] == true, at);
+    }
+    return null;
+  }
+
+  /// [seal], this device's own over [what], kept with what it signs, so that it can be handed on with the history: a
+  /// message's (with the hash of its words as signed, where it was edited before the seal came), an edit's, a
+  /// deletion's ([_tombs]), a vote's, a reaction's.
+  void _sealedOwn(Map<String, Object?> what, String seal) {
+    final id = what['id'], at = what['at'];
+    switch (what['t']) {
+      case 'msg':
+        if (id is! String) return;
+        _changeMessage(id, (x) {
+          if (x.from != me || x.seal != null) return x;
+          if (x.edited == null) return x.copyWith(seal: seal);
+          final first = HangoutMessage.fromJson(what.cast<String, dynamic>(), me);
+          return first == null ? x : x.copyWith(seal: seal, sealedWords: SpaceSeals.packHash(SpaceSeals.wordsHash(first.text, first.mentions)));
+        });
+      case 'edit':
+        final ed = what['ed'];
+        if (id is String) _changeMessage(id, (x) => x.edited == ed && x.editSeal == null && x.seal != null ? x.copyWith(editSeal: seal) : x);
+      case 'del':
+        if (id is String) _keepTomb(id, me, seal);
+      case 'vote':
+        final p = what['p'];
+        if (p is String && _votes[p]?[me]?.at == at) {
+          (_voteSeals[p] ??= {})[me] = seal;
+          _keepVotes();
+        }
+      case 'react':
+        final e = what['e'];
+        if (id is String && e is String && at is int) {
+          reactions.sealOn(id, me, e, at, seal);
+          _keepReactions();
+        }
+    }
+  }
+
+  /// Done when everything this device has signed so far is said: for a test.
+  @visibleForTesting
+  Future<void> get sealed => _sealing;
 
   /// The quote of the message [id], where it is held here.
   SpaceReply? _quoteOf(String id) {
@@ -780,6 +1032,7 @@ class HangoutRoom extends ChangeNotifier {
     if (q.isEmpty || poll.options.length < PollSpec.least || !mayWrite) return false;
     if (q.length > PollSpec.questionMost) q = q.substring(0, PollSpec.questionMost);
     var m = HangoutMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), from: me, name: name, text: q, at: DateTime.now().millisecondsSinceEpoch, poll: poll, circle: channel.blend ? blendTag?.call() : null);
+    m = HangoutMessage.fromJson(m.toJson(), me) ?? m;
     final verdict = _ownVerdict(automodTextOf(m));
     if (verdict?.action == AutomodAction.block) return false;
     if (verdict != null) _heldMine(m.id);
@@ -789,7 +1042,7 @@ class HangoutRoom extends ChangeNotifier {
       m = stamped;
     }
     _add([m]);
-    _say({'t': 'msg', ...m.toJson()}, keep: true);
+    _sayMessage(m);
     _noteSaid();
     return true;
   }
@@ -804,7 +1057,7 @@ class HangoutRoom extends ChangeNotifier {
     _takeVote(poll.id, me, v);
     _say({'t': 'vote', 'p': poll.id, 'c': chosen, 'at': v.at}, keep: true);
     _keepVotes();
-    notifyListeners();
+    _said();
     return true;
   }
 
@@ -818,12 +1071,24 @@ class HangoutRoom extends ChangeNotifier {
     return u == null || u.isEmpty ? id : 'u:${u.toLowerCase()}';
   }
 
-  /// [v] as [voter]'s vote in [poll], where it is later than the one had.
-  bool _takeVote(String poll, String voter, PollVote v) {
+  /// Each vote's seal (lib/voice/space_seals.dart), by poll and voter, where the vote held came signed: what lets any
+  /// device hand it on (`vs` beside a `votes` answer's `v`).
+  final Map<String, Map<String, String>> _voteSeals = {};
+
+  /// [v] as [voter]'s vote in [poll], where it is later than the one had; with [seal], its voter's, where it came
+  /// signed.
+  bool _takeVote(String poll, String voter, PollVote v, {String? seal}) {
     final of = _votes[poll] ??= {};
     final had = of[voter];
+    // The same vote come again signed, where it was held unsigned: its seal kept.
+    if (had != null && had.at == v.at && seal != null && _voteSeals[poll]?[voter] == null && listEquals(had.choices, v.choices)) (_voteSeals[poll] ??= {})[voter] = seal;
     if (had != null && had.at >= v.at) return false;
     of[voter] = v;
+    if (seal != null) {
+      (_voteSeals[poll] ??= {})[voter] = seal;
+    } else {
+      _voteSeals[poll]?.remove(voter);
+    }
     return true;
   }
 
@@ -849,18 +1114,20 @@ class HangoutRoom extends ChangeNotifier {
     final what = {'t': 'react', 'id': m.id, 'e': emoji, 'on': on, 'at': at};
     _sendReaction(what);
     _keepReactions();
-    notifyListeners();
+    _said();
     return true;
   }
 
   /// Sends a reaction: as one where the relay takes them, else as a kept packet; waits for the circle's key where it
   /// lacks it, as a reaction still (B10).
-  void _sendReaction(Map<String, Object?> what) {
+  void _sendReaction(Map<String, Object?> what, {bool signed = false}) {
     if (outOfBlend) return;
     final r = route;
     if (opened && r is ReactionRoute && (r as ReactionRoute).takesReactions) {
       final sealed = _seal(utf8.encode(jsonEncode(what)));
       if (sealed == null) return _wait(what, reaction: true);
+      // Signed as it goes ([_sign]): what waited for the key waited as it was said.
+      if (!signed && _toSign(what)) return _sign(what, reaction: true);
       try {
         (r as ReactionRoute).sendReaction(_inRoom ?? hubRoom, sealed);
       } catch (_) {
@@ -868,7 +1135,7 @@ class HangoutRoom extends ChangeNotifier {
       }
     } else {
       // A relay from before keeps it as any kept packet (and in a read-only room refuses it from a reader).
-      _say(what, keep: true);
+      _say(what, keep: true, signed: signed);
     }
   }
 
@@ -883,63 +1150,160 @@ class HangoutRoom extends ChangeNotifier {
   }
 
   /// A 'react' said by [from]: taken where it is well formed and they may be in the chat (not banned, not put out of
-  /// the circle).
+  /// the circle). Signed, only once its seal is found to be theirs ([_checkThen]); a seal that isn't, never.
   void _takeReaction(String from, Map<String, dynamic> m) {
-    final id = m['id'], e = m['e'], at = m['at'];
-    if (id is! String || e is! String || at is! int || roster.banned.contains(from) || (shut?.call(from) ?? false) || !roster.can(from, Perm.comment)) return;
-    if (reactions.take(id, from, e, on: m['on'] == true, at: at)) {
-      _keepReactions();
-      notifyListeners();
+    final id = m['id'], e = m['e'], at = m['at'], seal = m['sl'];
+    if (id is! String || e is! String || at is! int || !_mayReact(from)) return;
+    final on = m['on'] == true;
+    void take() {
+      if (!_mayReact(from)) return;
+      if (reactions.take(id, from, e, on: on, at: at, seal: seal is String ? seal : null)) {
+        _keepReactions();
+        _said();
+      } else if (seal != null) {
+        _keepReactions();
+      }
+    }
+
+    if (seal == null) return take();
+    // Held already as it says (the relay hands its kept packets over again at each coming): nothing to check.
+    if (reactions.holds(id, from, e, at, sealed: true)) return;
+    final job = _reactionJob(from, id, e, on, at, seal);
+    if (job != null) _checkThen([job], take);
+  }
+
+  /// Whether [id] may react here: not banned, not put out of the circle, and their role lets them comment.
+  bool _mayReact(String id) => !roster.banned.contains(id) && !(shut?.call(id) ?? false) && roster.can(id, Perm.comment);
+
+  /// What checking [who]'s [seal] on a reaction asks; null where it can't be theirs.
+  SealJob? _reactionJob(String who, String message, String emoji, bool on, int at, Object? seal) {
+    try {
+      return SpaceSeals.job(seal, who, SpaceSeals.reactionBytes(channel.chatRoom, who, message, emoji, on, at));
+    } catch (_) {
+      return null;
     }
   }
 
   void _keepReactions() {
     final s = store;
-    // Kept with the polls' votes, under a key of their own.
-    if (s is HangoutVotesStore) (s as HangoutVotesStore).keepVotes('${channel.chatRoom}:r', jsonEncode(reactions.toJson()));
+    // Kept with the polls' votes, under a key of their own; their seals under another (`:rs`).
+    if (s is HangoutVotesStore) {
+      (s as HangoutVotesStore).keepVotes('${channel.chatRoom}:r', jsonEncode(reactions.toJson()));
+      (s as HangoutVotesStore).keepVotes('${channel.chatRoom}:rs', jsonEncode(reactions.sealsJson()));
+    }
   }
 
   void _loadReactions() {
     final s = store;
     if (s is! HangoutVotesStore) return;
     try {
-      reactions.takeAll(jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:r') ?? '{}'));
+      Object? seals;
+      try {
+        seals = jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:rs') ?? '{}');
+      } catch (_) {}
+      reactions.takeAll(jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:r') ?? '{}'), seals: seals);
     } catch (_) {}
   }
 
-  /// One vote said by [from] ('vote'), taken where they may write here, under a post at least.
+  /// One vote said by [from] ('vote'), taken where they may write here, under a post at least. Signed, only once its
+  /// seal is found to be theirs; a seal that isn't, never.
   void _heardVote(String from, Map<String, dynamic> m) {
-    final poll = m['p'], c = m['c'], at = m['at'];
+    final poll = m['p'], c = m['c'], at = m['at'], seal = m['sl'];
     if (poll is! String || c is! List || at is! int || !roster.can(from, Perm.comment)) return;
-    if (_takeVote(poll, from, PollVote([for (final x in c.take(PollSpec.most)) if (x is int) x], at))) {
-      _keepVotes();
-      notifyListeners();
+    final vote = PollVote([for (final x in c.take(PollSpec.most)) if (x is int) x], at);
+    void take() {
+      if (!roster.can(from, Perm.comment)) return;
+      if (_takeVote(poll, from, vote, seal: seal is String ? seal : null)) {
+        _keepVotes();
+        _said();
+      } else if (seal != null) {
+        _keepVotes();
+      }
+    }
+
+    if (seal == null) return take();
+    // Held already, or a newer one: nothing to check.
+    final had = _votes[poll]?[from];
+    if (had != null && (had.at > at || (had.at == at && _voteSeals[poll]?[from] != null))) return;
+    final job = _voteJob(from, poll, vote, seal);
+    if (job != null) _checkThen([job], take);
+  }
+
+  /// What checking [voter]'s [seal] on [vote] in [poll] asks; null where it can't be theirs.
+  SealJob? _voteJob(String voter, String poll, PollVote vote, Object? seal) {
+    try {
+      return SpaceSeals.job(seal, voter, SpaceSeals.voteBytes(channel.chatRoom, voter, poll, vote.at, vote.choices));
+    } catch (_) {
+      return null;
     }
   }
 
-  /// Many polls' votes at once, as a device hands them over with its history ([_votesOf]): each taken as one heard, and
-  /// only those of [from]'s own person, as the history's messages ('hist'): anyone else's would be theirs to make up.
-  void _heardVotes(String from, Object? all) {
+  /// Many polls' votes at once, as a device hands them over with its history ([_votesOf]), each with the checks of one
+  /// heard: those of [from]'s own person as they come, as ever; anyone else's only signed (`vs` beside them, [seals]),
+  /// once the seal is found to be the voter's (Matt, 2026-12-11: "start on the per-message author signatures"). One
+  /// unsigned with someone else's name on it would be [from]'s to make up.
+  void _heardVotes(String from, Object? all, Object? seals) {
     if (all is! Map) return;
     var any = false;
+    final checks = <({String poll, String who, PollVote vote, String seal, SealJob job})>[];
     for (final p in all.entries.take(pollsKept)) {
       if (p.key is! String || p.value is! Map) continue;
+      final poll = p.key as String, sealsOf = seals is Map ? seals[poll] : null;
       for (final v in (p.value as Map).entries) {
-        final vote = PollVote.fromJson(v.value), who = v.key;
-        if (who is! String || vote == null || !samePerson(who, from)) continue;
-        if (roster.can(who, Perm.comment) && !roster.banned.contains(who) && !(shut?.call(who) ?? false) && _posts(who)) any = _takeVote(p.key as String, who, vote) || any;
+        final vote = PollVote.fromJson(v.value), who = v.key, seal = sealsOf is Map ? sealsOf[who] : null;
+        if (who is! String || vote == null || !_mayVote(who)) continue;
+        // Held already, as new or newer: nothing to check.
+        final had = _votes[poll]?[who];
+        if (had != null && had.at > vote.at) continue;
+        if (seal == null) {
+          if (samePerson(who, from)) any = _takeVote(poll, who, vote) || any;
+          continue;
+        }
+        if (had != null && had.at == vote.at && _voteSeals[poll]?[who] != null) continue;
+        final job = _voteJob(who, poll, vote, seal);
+        if (job != null) checks.add((poll: poll, who: who, vote: vote, seal: seal as String, job: job));
       }
     }
     if (any) {
       _keepVotes();
-      notifyListeners();
+      _said();
     }
+    if (checks.isEmpty) return;
+    unawaited(SpaceSeals.check([for (final c in checks) c.job]).then((ok) {
+      if (_closedForPay) return;
+      var any = false;
+      for (var i = 0; i < checks.length; i++) {
+        final c = checks[i];
+        if (ok[i] && _mayVote(c.who)) any = _takeVote(c.poll, c.who, c.vote, seal: c.seal) || any;
+      }
+      _keepVotes();
+      if (any) _said();
+    }));
   }
 
-  /// The votes of the polls among [of], as a `votes` answer carries them.
-  Map<String, Object> _votesOf(Iterable<HangoutMessage> of) => {
-        for (final m in of)
-          if (m.poll != null && (_votes[m.id]?.isNotEmpty ?? false)) m.id: {for (final e in _votes[m.id]!.entries) e.key: e.value.toJson()},
+  /// Whether [id]'s vote is taken here: as a live one is, by their role and the space's own say.
+  bool _mayVote(String id) => roster.can(id, Perm.comment) && !roster.banned.contains(id) && !(shut?.call(id) ?? false) && _posts(id);
+
+  /// The votes of the polls among [of], as a `votes` answer carries them: this device's own person's, and anyone
+  /// else's that came signed, whose seals go beside them ([_voteSealsOf]); an unsigned vote of someone else's would be
+  /// passed over by whoever got it.
+  Map<String, Object> _votesOf(Iterable<HangoutMessage> of) {
+    final out = <String, Object>{};
+    for (final m in of) {
+      if (m.poll == null) continue;
+      final votes = {
+        for (final e in (_votes[m.id] ?? const <String, PollVote>{}).entries)
+          if (samePerson(e.key, me) || _voteSeals[m.id]?[e.key] != null) e.key: e.value.toJson(),
+      };
+      if (votes.isNotEmpty) out[m.id] = votes;
+    }
+    return out;
+  }
+
+  /// The seals of [votes] ([_votesOf]'s), in its shape.
+  Map<String, Object> _voteSealsOf(Map<String, Object> votes) => {
+        for (final p in votes.keys)
+          if (_voteSeals[p]?.isNotEmpty ?? false) p: {for (final e in _voteSeals[p]!.entries) if ((votes[p] as Map).containsKey(e.key)) e.key: e.value},
       };
 
   /// Saves the votes, where the store keeps them: those of at most [pollsKept] polls.
@@ -949,20 +1313,28 @@ class HangoutRoom extends ChangeNotifier {
     // The newest polls' votes, those of polls still here first.
     final here = {for (final m in messages) if (m.poll != null) m.id};
     final ids = [..._votes.keys.where(here.contains), ..._votes.keys.where((k) => !here.contains(k))].reversed.take(pollsKept);
-    (s as HangoutVotesStore).keepVotes(channel.chatRoom, jsonEncode({for (final id in ids) id: {for (final e in _votes[id]!.entries) e.key: e.value.toJson()}}));
+    final kept = ids.toList();
+    (s as HangoutVotesStore).keepVotes(channel.chatRoom, jsonEncode({for (final id in kept) id: {for (final e in _votes[id]!.entries) e.key: e.value.toJson()}}));
+    // Their seals under a key of their own (`:vs`), as they go beside them in a `votes` answer.
+    (s as HangoutVotesStore).keepVotes('${channel.chatRoom}:vs', jsonEncode({for (final id in kept) if (_voteSeals[id]?.isNotEmpty ?? false) id: _voteSeals[id]}));
   }
 
   void _loadVotes() {
     final s = store;
     if (s is! HangoutVotesStore) return;
     try {
+      Object? seals;
+      try {
+        seals = jsonDecode((s as HangoutVotesStore).votesOf('${channel.chatRoom}:vs') ?? '{}');
+      } catch (_) {}
       final all = jsonDecode((s as HangoutVotesStore).votesOf(channel.chatRoom) ?? '{}');
       if (all is! Map) return;
       for (final p in all.entries) {
         if (p.value is! Map) continue;
+        final sealsOf = seals is Map ? seals[p.key] : null;
         for (final v in (p.value as Map).entries) {
-          final vote = PollVote.fromJson(v.value);
-          if (vote != null) _takeVote('${p.key}', '${v.key}', vote);
+          final vote = PollVote.fromJson(v.value), seal = sealsOf is Map ? sealsOf[v.key] : null;
+          if (vote != null) _takeVote('${p.key}', '${v.key}', vote, seal: seal is String ? seal : null);
         }
       }
     } catch (_) {}
@@ -1029,7 +1401,7 @@ class HangoutRoom extends ChangeNotifier {
     if (words.length > HangoutMessage.mostWordsWith) words = words.substring(0, HangoutMessage.mostWordsWith);
     final o = OutgoingMessage(id: NetCrypto.hex(NetCrypto.randomBytes(8)), text: words, files: files, at: DateTime.now().millisecondsSinceEpoch, voice: voice && files.length == 1, mentions: Mention.trimmed(mentions, text), reply: reply, thread: thread);
     outgoing.add(o);
-    notifyListeners();
+    _said();
     unawaited(_push(o, uploads));
     return o;
   }
@@ -1041,7 +1413,7 @@ class HangoutRoom extends ChangeNotifier {
     for (final f in o.files) {
       f.error = null;
     }
-    notifyListeners();
+    _said();
     unawaited(_push(o, uploads));
   }
 
@@ -1051,7 +1423,7 @@ class HangoutRoom extends ChangeNotifier {
     for (final f in o.files) {
       if (f.file == null) uploads.drop(f);
     }
-    notifyListeners();
+    _said();
   }
 
   /// Sends up each of [o]'s files not yet up, all at once, then the message itself once every one is there. A file
@@ -1065,13 +1437,13 @@ class HangoutRoom extends ChangeNotifier {
         if (f.file == null)
           () async {
             try {
-              f.file = await uploads.uploadForChat(channel, f, byName: name, thumbMost: thumbMost, moved: notifyListeners);
+              f.file = await uploads.uploadForChat(channel, f, byName: name, thumbMost: thumbMost, moved: _said);
               f.error = null;
               f.waiting = null;
             } catch (e) {
               f.error = e.toString().isEmpty ? 'It didn\'t go up.' : e.toString();
             }
-            if (outgoing.contains(o)) notifyListeners();
+            if (outgoing.contains(o)) _said();
           }(),
     ]);
     if (!outgoing.contains(o) || o.files.any((f) => f.file == null)) return;
@@ -1080,7 +1452,7 @@ class HangoutRoom extends ChangeNotifier {
     } else {
       o.error = putOut ?? 'Your role can\'t send messages here.';
     }
-    notifyListeners();
+    _said();
   }
 
   /// Who [id] is now, where one person had more than one id (a paired computer's key of its own before it took on the
@@ -1116,77 +1488,255 @@ class HangoutRoom extends ChangeNotifier {
     return true;
   }
 
-  /// Edits heard before the message they change, by its id, at most [_pendingEditsKept]: applied as it comes.
-  final Map<String, ({String from, String text, List<Mention> mentions, int at})> _pendingEdits = {};
+  /// Edits heard before the message they change, by its id, at most [_pendingEditsKept]: applied as it comes. With the
+  /// edit's seal, where it came signed and was found to be its editor's.
+  final Map<String, ({String from, String text, List<Mention> mentions, int at, String? seal})> _pendingEdits = {};
   static const _pendingEditsKept = 200;
 
   /// Deletions heard before the message they take away, by its id, and who said them, at most [_pendingEditsKept]: the
   /// message is passed over as it comes, where whoever said it may delete it (found in the third review of relays that
   /// talk, 2026-11-23: a relay hands a room's kept messages over a piece at a time, and a deletion said live meanwhile
-  /// could come first, and was passed over, the message then shown).
-  final Map<String, String> _pendingDeletes = {};
+  /// could come first, and was passed over, the message then shown). With its seal, where it came signed.
+  final Map<String, ({String by, String? seal})> _pendingDeletes = {};
 
   /// Whether [m] was deleted before it came, by someone who may: the deletion is used up by it.
   bool _deletedEarly(HangoutMessage m) {
-    final by = _pendingDeletes[m.id];
-    if (by == null || !(m.from == by || roster.isOwner(by) || (roster.can(by, Perm.manageMessages) && roster.outranks(by, m.from)) || (channel.blend && (mayModerate?.call(by, m.from, m.circle) ?? false)))) return false;
+    final d = _pendingDeletes[m.id];
+    if (d == null || !_mayDelete(d.by, m)) return false;
     _pendingDeletes.remove(m.id);
+    _taken(m, d.by, d.seal);
     return true;
   }
 
-  /// [id]'s words made [text] at [at], where that is newer than what it has.
-  void _applyEdit(String id, String text, List<Mention> mentions, int at) {
-    messages = [
-      for (final x in messages)
-        if (x.id == id && at > (x.edited ?? 0)) ...[x.copyWith(text: text, mentions: mentions, edited: at)] else x,
-    ];
-    final changed = messages.any((x) => x.id == id && x.edited == at);
-    if (!changed) return;
-    store.keepMessages(channel.chatRoom, messages);
-    notifyListeners();
+  /// Messages taken away here, by id, with their writers: one that comes again later is passed over. Since writers sign
+  /// their messages, a device that hadn't had the deletion yet hands the message on in its history, and the relay hands
+  /// its kept copy over again at each coming (hangout_early_delete_test's message, handed over by the owner's device
+  /// before Ann took it back, then come again from the relay, was shown again). The newest [goneKept]; those of the
+  /// deletions kept ([_tombs]) across a restart.
+  final Map<String, String> _gone = {};
+  static const goneKept = 2000;
+
+  /// [m] taken away here by [by], with their [seal] on it where it came signed: not to be taken again ([_gone]).
+  void _taken(HangoutMessage m, String by, String? seal) {
+    _gone
+      ..remove(m.id)
+      ..[m.id] = m.from;
+    while (_gone.length > goneKept) {
+      _gone.remove(_gone.keys.first);
+    }
+    _keepTomb(m.id, by, seal);
+  }
+
+  /// Whether [by] may delete [m]: its writer, the owner, someone above its writer with Manage messages, or in a blend
+  /// whoever moderates its writer's circle.
+  bool _mayDelete(String by, HangoutMessage m) => _mayDeleteOf(by, m.from, m.circle);
+  bool _mayDeleteOf(String by, String writer, BlendTag? circle) =>
+      writer == by || roster.isOwner(by) || (roster.can(by, Perm.manageMessages) && roster.outranks(by, writer)) || (channel.blend && (mayModerate?.call(by, writer, circle ?? blendTags[writer]) ?? false));
+
+  /// [id]'s words made [text] at [at], where that is newer than what it has, with [editSeal], its editor's seal over
+  /// them, where it came signed. The words the message's own seal covers are kept as their hash ([sealedWords] where
+  /// the edited message came with it), so the seal still holds with the edit's beside it.
+  void _applyEdit(String id, String text, List<Mention> mentions, int at, {String? editSeal, String? sealedWords}) {
+    _changeMessage(id, (x) => at > (x.edited ?? 0) ? x.withEdit(text, mentions, at, sealedWords: _firstWords(x, sealedWords), editSeal: editSeal) : x);
+  }
+
+  /// The hash of the words [x]'s own seal covers, as kept once it is edited: what it had, what came with an edited copy
+  /// ([given]), or its words now where it was never edited. Null where it has no seal, or that is lost.
+  static String? _firstWords(HangoutMessage x, [String? given]) {
+    if (x.seal == null) return null;
+    return x.sealedWords ?? given ?? (x.edited == null ? SpaceSeals.packHash(SpaceSeals.wordsHash(x.text, x.mentions)) : null);
   }
 
   /// Whether this device may delete [m]: its own, or anyone's with Manage messages.
   bool canDelete(HangoutMessage m) => m.from == me || (can(Perm.manageMessages) && roster.outranks(me, m.from)) || roster.isOwner(me) || (channel.blend && (mayModerate?.call(me, m.from, m.circle ?? blendTags[m.from]) ?? false));
 
-  /// Deletes [m] here and for everyone (kept by the hub for whoever is away), where this device may.
+  /// Deletes [m] here and for everyone (kept by the hub for whoever is away), where this device may; signed, so that a
+  /// device catching up after the relay's month is past takes it away too ([_tombs]).
   void delete(HangoutMessage m) {
     if (!canDelete(m)) return;
     _drop(m.id);
+    _taken(m, me, null);
     _say({'t': 'del', 'id': m.id}, keep: true);
+  }
+
+  /// Deletions this device has made or taken, the newest [tombsKept]: a device catching up is handed the signed ones of
+  /// what it says it holds (`dels`), so that a message deleted while it was away goes from it too, whoever answers
+  /// (Matt, 2026-12-11: "start on the per-message author signatures"). Kept with the votes (`:d`). One that came
+  /// unsigned (from a build before) has no [seal] and is handed to nobody, but is kept as the rest are, so that the
+  /// message isn't taken again after a restart from a device that never heard it was gone.
+  /// Each with the writer of the message it took away, where known (`of`, this device's own: not handed on).
+  final List<({String id, String by, String? seal, String? of})> _tombs = [];
+  static const tombsKept = 500;
+
+  /// Whether a signed deletion of [id] is held: nothing to check in one that comes again.
+  bool _tombed(String id) => _tombs.any((t) => t.id == id && t.seal != null);
+
+  void _keepTomb(String id, String by, String? seal) {
+    if (seal == null && _tombed(id)) return;
+    _tombs
+      ..removeWhere((t) => t.id == id)
+      ..add((id: id, by: by, seal: seal, of: _gone[id]));
+    while (_tombs.length > tombsKept) {
+      _tombs.removeAt(0);
+    }
+    final st = store;
+    if (st is HangoutVotesStore) (st as HangoutVotesStore).keepVotes('${channel.chatRoom}:d', jsonEncode([for (final t in _tombs) {'id': t.id, 'by': t.by, 'sl': ?t.seal, 'of': ?t.of}]));
+  }
+
+  void _loadTombs() {
+    final st = store;
+    if (st is! HangoutVotesStore) return;
+    try {
+      for (final t in jsonDecode((st as HangoutVotesStore).votesOf('${channel.chatRoom}:d') ?? '[]') as List) {
+        if (t is! Map || t['id'] is! String || t['by'] is! String) continue;
+        final of = t['of'] is String ? t['of'] as String : null;
+        _tombs.add((id: t['id'] as String, by: t['by'] as String, seal: t['sl'] is String ? t['sl'] as String : null, of: of));
+        if (of != null) _gone[t['id'] as String] = of;
+      }
+    } catch (_) {}
+  }
+
+  /// A deletion of [id] said by [by]: the message taken away where they may, held for it where it hasn't come. One the
+  /// automod holds goes by its writer's word, or by anyone's who may let it through: it was shown to nobody else anyway.
+  void _heardDelete(String by, String id, String? seal) {
+    final held = _held[id]?.message;
+    final msg = held ?? messages.where((x) => x.id == id).firstOrNull;
+    if (msg == null) {
+      // Taken away already (the relay hands its kept packets over at each coming): nothing to hold it for. Come signed
+      // now where it had come unsigned, it is kept so, to be handed on.
+      if (_gone[id] case final writer?) {
+        if (seal != null && _mayDeleteOf(by, writer, null)) _keepTomb(id, by, seal);
+        return;
+      }
+      // Before the message it takes away: held for it.
+      if (_pendingDeletes.length < _pendingEditsKept) _pendingDeletes[id] = (by: by, seal: seal);
+      return;
+    }
+    if (!(held == null ? _mayDelete(by, msg) : samePerson(msg.from, by) || _letsThrough(by, msg))) return;
+    held == null ? _drop(id) : _unhold(id);
+    _taken(msg, by, seal);
+  }
+
+  /// What checking [by]'s [seal] on deleting [id] asks; null where it can't be theirs.
+  SealJob? _deleteJob(String by, String id, Object? seal) {
+    try {
+      return SpaceSeals.job(seal, by, SpaceSeals.deleteBytes(channel.chatRoom, by, id));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// An edit of [id] said by [from], with its [seal] where it came signed, and in a history the hash of the words the
+  /// message's own seal covers ([sealedWords]): applied where it is the message's writer's (on any of their devices) and
+  /// later than what is here, held for the message where that hasn't come. Changed into what the automod holds, the
+  /// message is out of sight until a moderator lets it through; a held one is let through where it is fine now.
+  void _heardEdit(String from, String id, String words, List<Mention> mentions, int at, String? seal, {String? sealedWords}) {
+    final held = _held[id]?.message;
+    final msg = held ?? messages.where((x) => x.id == id).firstOrNull;
+    if (msg == null) {
+      // The newest of one person's: two signed ones are each checked before they come here, in whichever order.
+      final had = _pendingEdits[id];
+      if (had != null && had.at >= at && samePerson(had.from, from)) return;
+      if (had != null || _pendingEdits.length < _pendingEditsKept) _pendingEdits[id] = (from: from, text: words, mentions: mentions, at: at, seal: seal);
+      return;
+    }
+    if (!msg.editable || !samePerson(msg.from, from) || at <= (msg.edited ?? 0)) return;
+    final now = msg.withEdit(words, mentions, at, sealedWords: _firstWords(msg, sealedWords), editSeal: seal);
+    if (held != null) return _reheld(now);
+    final v = _verdict(now);
+    if (v == null) {
+      _applyEdit(id, words, mentions, at, editSeal: seal, sealedWords: sealedWords);
+    } else {
+      _drop(id);
+      _hold(now, v);
+    }
+  }
+
+  /// What checking [editor]'s [seal] on making [id]'s words [words] at [at] asks; null where it can't be theirs.
+  SealJob? _editJob(String editor, String id, int at, String words, List<Mention> mentions, Object? seal) {
+    try {
+      return SpaceSeals.job(seal, editor, SpaceSeals.editBytes(channel.chatRoom, editor, id, at, SpaceSeals.wordsHash(words, mentions)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What checking a message's seals asks ([raw] as it came, [x] as read from it): its writer's over it, and where it
+  /// was edited its editor's over its words now, the editor one person with its writer. Null where they can't be: no
+  /// seal, a seal that isn't its writer's, an edit without one.
+  List<SealJob>? _messageJobs(Map<String, dynamic> raw, HangoutMessage x) {
+    try {
+      final edited = x.edited;
+      final words = edited == null ? SpaceSeals.wordsHash(x.text, x.mentions) : SpaceSeals.unpackHash(raw['sh']);
+      if (words == null) return null;
+      final first = SpaceSeals.job(raw['sl'], x.from, SpaceSeals.messageBytes(channel.chatRoom, x.from, raw.cast<String, Object?>(), words));
+      if (first == null) return null;
+      if (edited == null) return [first];
+      final editor = SpaceSeals.signer(raw['se']);
+      if (editor == null || !samePerson(editor, x.from)) return null;
+      final edit = SpaceSeals.job(raw['se'], editor, SpaceSeals.editBytes(channel.chatRoom, editor, x.id, edited, SpaceSeals.wordsHash(x.text, x.mentions)));
+      return edit == null ? null : [first, edit];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Messages whose seal was found not to be their writer's, as `id|writer`: taken out, and not taken again this run.
+  final Set<String> _refused = {};
+
+  /// [msg], taken on the relay's word or its own writer's, has its seals checked after: taken out where they don't hold
+  /// (Matt, 2026-12-11: a seal there that isn't its writer's means the message is dropped). Checked after rather than
+  /// before so that a room's month handed over at once shows as it comes, and is checked a few lots at a time.
+  void _vouch(HangoutMessage msg, List<SealJob> jobs) {
+    unawaited(SpaceSeals.all(jobs).then((ok) {
+      if (ok || _closedForPay) return;
+      _refused.add('${msg.id}|${msg.from}');
+      if (messages.any((x) => x.id == msg.id && x.from == msg.from)) _drop(msg.id);
+      if (_held[msg.id]?.message.from == msg.from) _unhold(msg.id);
+    }));
+  }
+
+  /// Does [then] once every one of [jobs] holds; never where any doesn't.
+  void _checkThen(List<SealJob> jobs, void Function() then) {
+    unawaited(SpaceSeals.all(jobs).then((ok) {
+      if (ok && !_closedForPay) then();
+    }));
   }
 
   /// [m] with the edit that came before it, if one did (the hub hands over what it kept in its own order).
   HangoutMessage _withPendingEdit(HangoutMessage m) {
     final e = _pendingEdits.remove(m.id);
-    return e != null && m.editable && samePerson(m.from, e.from) && e.at > (m.edited ?? 0) ? m.copyWith(text: e.text, mentions: e.mentions, edited: e.at) : m;
+    return e != null && m.editable && samePerson(m.from, e.from) && e.at > (m.edited ?? 0) ? m.withEdit(e.text, e.mentions, e.at, sealedWords: _firstWords(m), editSeal: e.seal) : m;
   }
 
   /// Takes in messages sent here or heard: those not held are added in order of time, the newest [keep] are kept and
   /// saved, and [onFresh] is told of the new ones.
   void _add(Iterable<HangoutMessage> fresh) {
     final have = {for (final m in messages) m.id};
-    var more = [for (final m in fresh) if (have.add(m.id)) m];
+    var more = [for (final m in fresh) if (have.add(m.id) && !_refused.contains('${m.id}|${m.from}') && _gone[m.id] != m.from) m];
     if (_pendingDeletes.isNotEmpty) more = [for (final m in more) if (!_deletedEarly(m)) m];
     if (more.isEmpty) return;
     if (_pendingEdits.isNotEmpty) more = [for (final m in more) _withPendingEdit(m)];
     // By when they were written, and two written in the same millisecond by id: each device kept those in the order it
     // happened to hear them, so the writer saw its own first and everyone else the other's (hangout_test's chat case
     // caught the two devices disagreeing).
+    final known = {for (final m in messages) m.from};
     messages = [...messages, ...more]..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.id.compareTo(b.id));
     messages = kept(messages);
     store.keepMessages(channel.chatRoom, messages);
-    notifyListeners();
+    // Someone who hadn't written here, or this person (whose wait in slow mode begins again): more than words ([shape]).
+    more.any((m) => m.from == me || !known.contains(m.from)) ? notifyListeners() : _said(came: true);
     onFresh?.call(more);
   }
 
   /// Takes the message with [id] out of what is held, and saves.
   void _drop(String id) {
-    final before = messages.length;
+    final gone = messages.where((m) => m.id == id).firstOrNull;
+    if (gone == null) return;
     messages = [for (final m in messages) if (m.id != id) m];
-    if (messages.length == before) return;
     store.keepMessages(channel.chatRoom, messages);
-    notifyListeners();
+    // The last of what someone wrote here: they are no longer among who has ([shape]).
+    gone.from == me || !messages.any((m) => m.from == gone.from) ? notifyListeners() : _said();
   }
 
   // --- the automod (lib/automod/; the SDK's automod/README.md) -------------------------------------------------------
@@ -1337,8 +1887,9 @@ class HangoutRoom extends ChangeNotifier {
     final have = {for (final m in messages) m.id};
     final shown = <HangoutMessage>[];
     for (final m in fresh) {
+      if (_refused.contains('${m.id}|${m.from}') || _gone[m.id] == m.from) continue;
       if (have.contains(m.id) || _held.containsKey(m.id)) {
-        if (m.edited case final at?) _heardEdit(m.id, m.from, m.text, m.mentions, at);
+        if (m.edited case final at?) _heardEdit(m.from, m.id, m.text, m.mentions, at, m.editSeal, sealedWords: m.sealedWords);
         continue;
       }
       final now = _fit(_withPendingEdit(m));
@@ -1350,26 +1901,6 @@ class HangoutRoom extends ChangeNotifier {
       }
     }
     if (shown.isNotEmpty) _add(shown);
-  }
-
-  /// An edit by [from] of the message with [id], shown or held here: its words changed, where the message is theirs and
-  /// the edit later than what it has. Changed into what the automod holds, it is out of sight until a moderator lets it
-  /// through; a held one is let through where it is fine now.
-  void _heardEdit(String id, String from, String words, List<Mention> mentions, int at) {
-    final held = _held[id];
-    if (held != null) {
-      if (held.message.editable && samePerson(held.message.from, from) && at > (held.message.edited ?? 0)) _reheld(held.message.copyWith(text: words, mentions: mentions, edited: at));
-      return;
-    }
-    final msg = messages.where((x) => x.id == id).firstOrNull;
-    if (msg == null || !msg.editable || !samePerson(msg.from, from) || at <= (msg.edited ?? 0)) return;
-    final now = msg.copyWith(text: words, mentions: mentions, edited: at), v = _verdict(now);
-    if (v == null) {
-      _applyEdit(id, words, mentions, at);
-    } else {
-      _drop(id);
-      _hold(now, v);
-    }
   }
 
   void _hold(HangoutMessage m, AutomodVerdict v) {
@@ -1426,6 +1957,7 @@ class HangoutRoom extends ChangeNotifier {
   bool dismiss(HeldMessage h) {
     if (!_letsThrough(me, h.message)) return false;
     _unhold(h.message.id);
+    _taken(h.message, me, null);
     _say({'t': 'del', 'id': h.message.id}, keep: true);
     return true;
   }
@@ -2007,7 +2539,7 @@ class HangoutRoom extends ChangeNotifier {
   /// deletion, the roster, the description), so a phone that was closed when it was said still has it (Matt, 2026-11-18:
   /// "I can't see their messages in spaces within a circle").
   /// [to]: one in the room, who alone is handed it where the relay can do that ([OneRoute]); never kept.
-  void _say(Map<String, Object?> what, {bool keep = false, String? to}) {
+  void _say(Map<String, Object?> what, {bool keep = false, String? to, bool signed = false}) {
     if (outOfBlend) return;
     if (!opened) {
       // Kept for everyone: it goes when the room is next joined ([_unsent]). Anything else is of the moment.
@@ -2017,6 +2549,9 @@ class HangoutRoom extends ChangeNotifier {
     try {
       final sealed = _seal(utf8.encode(jsonEncode(what)));
       if (sealed == null) return _wait(what, keep: keep);
+      // This device's own words signed as they go ([_sign]; Matt, 2026-12-11: "start on the per-message author
+      // signatures"): what waited for the relay or the key waited as it was said, and is signed now.
+      if (!signed && to == null && _toSign(what)) return _sign(what, keep: keep);
       final r = route;
       if (to != null && !keep && r is OneRoute && (r as OneRoute).takesOne) {
         (r as OneRoute).sendTo(_inRoom ?? hubRoom, to, sealed);
@@ -2028,6 +2563,150 @@ class HangoutRoom extends ChangeNotifier {
     } catch (_) {
       if (keep) _notSent(what);
     }
+  }
+
+  /// A device's history ('hist'), handed over by [from]. Its own person's entries are taken on its word, as ever: an
+  /// entry carries nobody's word but theirs. Anyone else's only signed whole, once the seals are found to be its writer's
+  /// (and its edit's, its writer's too): one with someone else's name on it and no seal would be [from]'s to make up (the
+  /// forgery a live test found, 0aed7901), and everyone else's came only as the relay kept it, a month at most and none
+  /// of it sealed under a circle key since changed (Matt, 2026-12-11: "start on the per-message author signatures").
+  /// Each only where its writer may write it here, as their message would be ('msg'); in a read-only space, only what
+  /// its owner and admins wrote. Where its writer's own seal doesn't hold, it is not taken, nor kept where it was.
+  void _heardHistory(String from, Object? entries) {
+    if (entries is! List) return;
+    final now = <HangoutMessage>[], vouched = <(HangoutMessage, List<SealJob>)>[];
+    final checks = <(HangoutMessage, List<SealJob>)>[];
+    for (final j in entries.take(answerMost)) {
+      if (j is! Map || j['f'] is! String) continue;
+      final raw = j.cast<String, dynamic>();
+      final x = HangoutMessage.fromJson(raw, raw['f'] as String);
+      if (x == null || !roster.can(x.from, Perm.toWrite(x.thread)) || roster.banned.contains(x.from) || (shut?.call(x.from) ?? false) || !_posts(x.from)) continue;
+      // Refused before, or taken away here: nothing to check.
+      if (_refused.contains('${x.id}|${x.from}') || _gone[x.id] == x.from) continue;
+      final held = _held[x.id]?.message ?? messages.where((h) => h.id == x.id).firstOrNull;
+      // Held already, and not edited since as this has it: nothing to take, nor check.
+      if (held != null && !((x.edited ?? 0) > (held.edited ?? 0))) continue;
+      final own = samePerson(x.from, from);
+      final signed = raw['sl'] != null;
+      final jobs = signed ? _messageJobs(raw, x) : null;
+      if (signed && jobs == null) continue;
+      if (own && !signed) {
+        now.add(x);
+      } else if (!signed) {
+        continue;
+      } else if (own && held == null) {
+        // Its own, signed: shown as it comes, the seal checked after, as a live one's.
+        now.add(x);
+        vouched.add((x, jobs!));
+      } else {
+        checks.add((x, jobs!));
+      }
+    }
+    void take(List<HangoutMessage> got) {
+      final check = pays;
+      if (check == null) return _admit(got);
+      // In a paid circle, each as its receipt checks out, whoever passed it on.
+      unawaited(Future.wait([for (final x in got) check(x).then((ok) => ok ? x : null, onError: (_) => null)]).then((ok) {
+        if (!_closedForPay) _admit([for (final x in ok) ?x]);
+      }));
+    }
+
+    if (now.isNotEmpty) take(now);
+    for (final (x, jobs) in vouched) {
+      _vouch(x, jobs);
+    }
+    if (checks.isEmpty) return;
+    unawaited(SpaceSeals.check([for (final (_, jobs) in checks) ...jobs]).then((ok) {
+      if (_closedForPay) return;
+      final got = <HangoutMessage>[];
+      var i = 0;
+      for (final (x, jobs) in checks) {
+        final good = ok.sublist(i, i + jobs.length).every((y) => y);
+        i += jobs.length;
+        // Its writer's checks again, as they are now: a ban said meanwhile holds.
+        if (good && roster.can(x.from, Perm.toWrite(x.thread)) && !roster.banned.contains(x.from) && !(shut?.call(x.from) ?? false) && _posts(x.from)) got.add(x);
+      }
+      if (got.isNotEmpty) take(got);
+    }));
+  }
+
+  /// Reactions handed over with a device's history ('reacts', [seals] beside them as `rs`), each with the checks of one
+  /// heard ([_takeReaction]): [from]'s own person's as they come, as ever; anyone else's only signed, once the seal is
+  /// found to be theirs.
+  void _heardReactions(String from, Object? all, Object? seals) {
+    var any = false;
+    final checks = <({String message, String person, String emoji, bool on, int at, String seal, SealJob job})>[];
+    for (final r in SpaceReactions.said(all, seals)) {
+      if (!_mayReact(r.person) || reactions.holds(r.message, r.person, r.emoji, r.at, sealed: r.seal != null)) continue;
+      if (r.seal == null) {
+        if (samePerson(r.person, from)) any = reactions.take(r.message, r.person, r.emoji, on: r.on, at: r.at) || any;
+        continue;
+      }
+      final job = _reactionJob(r.person, r.message, r.emoji, r.on, r.at, r.seal);
+      if (job != null) checks.add((message: r.message, person: r.person, emoji: r.emoji, on: r.on, at: r.at, seal: r.seal!, job: job));
+    }
+    if (any) {
+      _keepReactions();
+      _said();
+    }
+    if (checks.isEmpty) return;
+    unawaited(SpaceSeals.check([for (final c in checks) c.job]).then((ok) {
+      if (_closedForPay) return;
+      var any = false;
+      for (var i = 0; i < checks.length; i++) {
+        final c = checks[i];
+        if (ok[i] && _mayReact(c.person)) any = reactions.take(c.message, c.person, c.emoji, on: c.on, at: c.at, seal: c.seal) || any;
+      }
+      _keepReactions();
+      if (any) _said();
+    }));
+  }
+
+  /// Signed deletions handed over with a device's history ('dels'): each taken once its seal is found to be its
+  /// sayer's, where they may delete the message (its writer, or someone whose role lets them), as a live one is.
+  void _heardDeletes(Object? all) {
+    if (all is! List) return;
+    final checks = <({String id, String by, String seal, SealJob job})>[];
+    for (final d in all.take(tombsKept)) {
+      if (d is! Map || d['id'] is! String || d['by'] is! String || d['sl'] is! String) continue;
+      final id = d['id'] as String, by = d['by'] as String;
+      if (roster.banned.contains(by) || (shut?.call(by) ?? false) || _tombed(id)) continue;
+      final job = _deleteJob(by, id, d['sl']);
+      if (job != null) checks.add((id: id, by: by, seal: d['sl'] as String, job: job));
+    }
+    if (checks.isEmpty) return;
+    unawaited(SpaceSeals.check([for (final c in checks) c.job]).then((ok) {
+      if (_closedForPay) return;
+      for (var i = 0; i < checks.length; i++) {
+        if (ok[i]) _heardDelete(checks[i].by, checks[i].id, checks[i].seal);
+      }
+    }));
+  }
+
+  /// [all] (a `votes` or `reacts` answer's: by poll or message, then by person) in as many as go in a packet each
+  /// ([wireMost]), with the seals that go beside them: a poll with hundreds of voters, each vote with its seal, is more
+  /// than one packet holds.
+  static List<Map<String, Object>> _lots(Map<String, Object> all) {
+    final lots = <Map<String, Object>>[];
+    var lot = <String, Map<String, Object?>>{};
+    var bytes = 0;
+    for (final e in all.entries) {
+      final people = e.value;
+      if (people is! Map) continue;
+      for (final p in people.entries) {
+        // Its own size, and a seal's (140 bytes) for each it says, beside it.
+        final n = utf8.encode(jsonEncode({'${p.key}': p.value})).length + 48 + 150 * (p.value is Map ? (p.value as Map).length : 1);
+        if (lot.isNotEmpty && bytes + n > wireMost - 512) {
+          lots.add(lot);
+          lot = {};
+          bytes = 0;
+        }
+        (lot[e.key] ??= {})['${p.key}'] = p.value;
+        bytes += n;
+      }
+    }
+    if (lot.isNotEmpty) lots.add(lot);
+    return lots;
   }
 
   /// Asks the one here who answers for what this device lacks: everything newer than its newest message (as a build from
@@ -2155,73 +2834,92 @@ class HangoutRoom extends ChangeNotifier {
         final msg = HangoutMessage.fromJson(m, from);
         // A message in a thread takes Comment, which a feed's members have, and one in the chat Send messages.
         if (msg != null && roster.can(from, Perm.toWrite(msg.thread)) && _posts(from)) {
+          // Taken on the relay's word who sent it, as ever (an app from before signs nothing); signed, its seal checked
+          // after, and the message taken out where it isn't its writer's. One that can't be is never taken.
+          final jobs = m['sl'] == null ? null : _messageJobs(m, msg);
+          if (m['sl'] != null && jobs == null) return;
           if (msg.circle != null) blendTags[from] = msg.circle!;
-          final check = pays;
-          if (check == null) {
+          void take() {
+            final fresh = !_held.containsKey(msg.id) && !messages.any((x) => x.id == msg.id);
             _admit([msg]);
             _noteSaid();
+            if (jobs != null && fresh) _vouch(msg, jobs);
+          }
+
+          final check = pays;
+          if (check == null) {
+            take();
           } else {
             // In a paid circle: shown once its receipt checks out (lib/circles/paid_circle.dart).
             unawaited(check(msg).then((ok) {
               if (!ok || _closedForPay) return;
-              _admit([msg]);
-              _noteSaid();
+              take();
             }, onError: (_) {}));
           }
         }
       case 'vote':
         if (_posts(from)) _heardVote(from, m);
       case 'votes':
-        _heardVotes(from, m['v']);
+        _heardVotes(from, m['v'], m['vs']);
       case 'react':
         _takeReaction(from, m);
       case 'reacts':
-        // Only the sender's own person's, as the history's messages ('hist'); with a reaction's checks ([_takeReaction]).
-        if (reactions.takeAll(m['r'], may: (id) => samePerson(id, from) && roster.can(id, Perm.comment) && !roster.banned.contains(id) && !(shut?.call(id) ?? false))) {
-          _keepReactions();
-          notifyListeners();
-        }
+        _heardReactions(from, m['r'], m['rs']);
       case 'edit':
-        // Only its writer's own word, from any of their devices: an edit from anyone else is no edit.
-        final id = '${m['id']}', text = m['x'], at = m['ed'];
+        // Only its writer's own word, from any of their devices: an edit from anyone else is no edit. Signed, only
+        // once its seal is found to be theirs.
+        final id = '${m['id']}', text = m['x'], at = m['ed'], seal = m['sl'];
         if (text is! String || at is! int || !_posts(from)) return;
         final words = text.trim();
         final mentions = Mention.checked(Mention.listFromJson(m['mn'], text), words);
-        if (_held.containsKey(id) || messages.any((x) => x.id == id)) {
-          _heardEdit(id, from, words, mentions, at);
-        } else if (_pendingEdits.length < _pendingEditsKept) {
-          _pendingEdits[id] = (from: from, text: words, mentions: mentions, at: at);
-        }
+        if (seal == null) return _heardEdit(from, id, words, mentions, at, null);
+        // Held already as edited then or later (the relay hands its kept packets over again): nothing to check.
+        final held = _held[id]?.message ?? messages.where((x) => x.id == id).firstOrNull;
+        if (held != null && (held.edited ?? 0) >= at) return;
+        final job = _editJob(from, id, at, words, mentions, seal);
+        if (job != null) _checkThen([job], () => _heardEdit(from, id, words, mentions, at, seal as String));
       case 'del':
-        final id = '${m['id']}';
-        final held = _held[id];
-        if (held != null) {
-          // Taken away by its writer, or by anyone who may let it through: it was shown to nobody else anyway.
-          if (samePerson(held.message.from, from) || _letsThrough(from, held.message)) _unhold(id);
-          return;
-        }
-        final msg = messages.where((x) => x.id == id).firstOrNull;
-        if (msg == null) {
-          // Before the message it takes away: held for it.
-          if (_pendingDeletes.length < _pendingEditsKept) _pendingDeletes[id] = from;
-        } else if (msg.from == from || roster.isOwner(from) || (roster.can(from, Perm.manageMessages) && roster.outranks(from, msg.from)) || (channel.blend && (mayModerate?.call(from, msg.from, msg.circle ?? blendTags[msg.from]) ?? false))) {
-          _drop(id);
-        }
+        // Signed, only once its seal is found to be theirs, and then kept to be handed on ([_tombs]).
+        final id = '${m['id']}', seal = m['sl'];
+        if (seal == null) return _heardDelete(from, id, null);
+        // Taken already: nothing to check.
+        if (_tombed(id)) return;
+        final job = _deleteJob(from, id, seal);
+        if (job != null) _checkThen([job], () => _heardDelete(from, id, seal as String));
+      case 'dels':
+        _heardDeletes(m['d']);
       case 'sync?':
         if (_answers(from)) {
-          final missed = missedBy(messages, m);
+          // What can be handed on: this device's own person's, as ever, and anyone else's that came signed whole (Matt,
+          // 2026-12-11: "start on the per-message author signatures"). Anyone else's unsigned would be passed over by
+          // whoever got it (and by 0.13.61, which takes only the answerer's own).
+          final missed = [for (final x in missedBy(messages, m)) if (samePerson(x.from, me)) (x.handable ? x : x.copyWith(unsealed: true)) else if (x.handable) x];
           // In as many packets as it takes: one packet holds 60 KB, and a message with files carries their small
           // pictures, so what was missed all in one could be too big to go at all.
           // The newest it can keep, where it lacks more.
           for (final lot in histLots(missed.length > answerMost ? missed.sublist(missed.length - answerMost) : missed)) {
             _say({'t': 'hist', 'to': from, 'm': lot});
           }
-          // Every vote in the polls it has, after them: an older build has no case for `votes` and passes over it.
-          final votes = _votesOf(messages);
-          if (votes.isNotEmpty) _say({'t': 'votes', 'to': from, 'v': votes});
-          // And the reactions on what it has: an older build has no case for `reacts` and passes over it.
-          final reacts = reactions.toJson({for (final x in messages) x.id});
-          if (reacts.isNotEmpty) _say({'t': 'reacts', 'to': from, 'r': reacts});
+          // Every vote in the polls it has, after them, with their seals beside them (`vs`): an older build has no case
+          // for `votes` and passes over it.
+          for (final lot in _lots(_votesOf(messages))) {
+            _say({'t': 'votes', 'to': from, 'v': lot, 'vs': _voteSealsOf(lot)});
+          }
+          // And the reactions on what it has, the same way (`rs`): an older build has no case for `reacts`.
+          final ids = {for (final x in messages) x.id};
+          for (final lot in _lots(reactions.toJson(ids, (person, seal) => samePerson(person, me) || seal != null))) {
+            _say({'t': 'reacts', 'to': from, 'r': lot, 'rs': reactions.sealsJson(lot)});
+          }
+          // And the signed deletions of what it says it holds, so that what was taken away while it was gone goes
+          // (an older build has no case for `dels`).
+          final have = m['have'];
+          if (have is List && _tombs.isNotEmpty) {
+            final marks = {for (final h in have) '$h'};
+            final dels = [for (final t in _tombs) if (t.seal case final seal? when marks.contains(syncMark(t.id))) {'id': t.id, 'by': t.by, 'sl': seal}];
+            for (var i = 0; i < dels.length; i += 200) {
+              _say({'t': 'dels', 'to': from, 'd': dels.sublist(i, math.min(i + 200, dels.length))});
+            }
+          }
         }
         // The roster comes from everyone who has a newer one, not the one answerer: it is small, and checked by its
         // signature whoever sends it.
@@ -2255,26 +2953,7 @@ class HangoutRoom extends ChangeNotifier {
           if (a != null && a.signedIn(channel.chatRoom)) _takeApproval(a);
         }
       case 'hist':
-        final got = [
-          for (final j in (m['m'] as List? ?? const []))
-            // Only what the one passing it on wrote, on any of their devices: an entry carries nobody's word but theirs,
-            // so one with someone else's name on it (the owner's) would be theirs to make up. Everyone else's comes as
-            // the relay kept it, stamped with who sent it. And only where its writer may write it here, as their message
-            // would be ('msg'); in a read-only space, only what its owner and admins wrote.
-            if (j is Map && j['f'] is String && samePerson(j['f'] as String, from))
-              if (HangoutMessage.fromJson(j.cast<String, dynamic>(), j['f'] as String) case final x?
-                  when roster.can(x.from, Perm.toWrite(x.thread)) && !roster.banned.contains(x.from) && !(shut?.call(x.from) ?? false) && _posts(x.from))
-                x,
-        ];
-        final check = pays;
-        if (check == null) {
-          _admit(got);
-        } else {
-          // In a paid circle, each as its receipt checks out, whoever passed it on.
-          unawaited(Future.wait([for (final x in got) check(x).then((ok) => ok ? x : null, onError: (_) => null)]).then((ok) {
-            if (!_closedForPay) _admit([for (final x in ok) ?x]);
-          }));
-        }
+        _heardHistory(from, m['m']);
       case 'roster':
         final r = Roster.fromJson(m['r']);
         if (r != null && r.version > roster.version && r.trustedFor(channel.owner)) _take(r);
@@ -2354,8 +3033,21 @@ class HangoutPerson {
 /// (lib/files/files_store.dart, [ChatUploads]), but never written in its list: only the message knows of them.
 @immutable
 class HangoutMessage {
-  const HangoutMessage({required this.id, required this.from, required this.name, required this.text, required this.at, this.files = const [], this.sticker, this.voice = false, this.mentions = const [], this.poll, this.note, this.edited, this.reply, this.thread, this.circle, this.paid, this.cards = const []});
+  const HangoutMessage({required this.id, required this.from, required this.name, required this.text, required this.at, this.files = const [], this.sticker, this.voice = false, this.mentions = const [], this.poll, this.note, this.edited, this.reply, this.thread, this.circle, this.paid, this.cards = const [], this.seal, this.sealedWords, this.editSeal});
   final String id;
+
+  /// Its writer's seal on it (`sl`, lib/voice/space_seals.dart: their key and signature, in base64), so that any device
+  /// can hand it on in a history answer and whoever gets it can tell it is theirs (Matt, 2026-12-11: "start on the
+  /// per-message author signatures"). Null where it came unsigned (an app from before it), which is shown here and
+  /// handed on by nobody but its writer. A build from before reads none of it.
+  final String? seal;
+
+  /// Where it was edited after it was sealed: the hash of the words [seal] covers (`sh`, SpaceSeals.wordsHash), and the
+  /// seal of its newest edit over the words it has now (`se`). Null where never edited, or the edit came unsigned.
+  final String? sealedWords, editSeal;
+
+  /// Whether it can be handed on to someone who checks: sealed, and where edited, its edit sealed too.
+  bool get handable => seal != null && (edited == null || (editSeal != null && sealedWords != null));
 
   /// In a blend, the circle its writer wrote from (`cb`, lib/circles/blend.dart): drawn as a tag beside their name. A
   /// build from before reads none.
@@ -2448,8 +3140,9 @@ class HangoutMessage {
   /// Record call's line without its emoji (GMFB-43): the chat draws an icon there, and a preview is words alone.
   String get summary => !extras ? (PluginChatNote.recordingLine(text)?.words ?? text) : (text.isEmpty ? what : '$what · $text');
 
-  /// The same message with its files, or its words, mentions and time of editing, changed.
-  HangoutMessage copyWith({List<SpaceFile>? files, String? text, List<Mention>? mentions, int? edited}) => HangoutMessage(
+  /// The same message with its files, or its words, mentions and time of editing, changed; or its seals (a changed
+  /// message keeps those it had unless given others: whoever changes what they cover says so).
+  HangoutMessage copyWith({List<SpaceFile>? files, String? text, List<Mention>? mentions, int? edited, String? seal, String? sealedWords, String? editSeal, bool unsealed = false}) => HangoutMessage(
         id: id,
         from: from,
         name: name,
@@ -2467,10 +3160,39 @@ class HangoutMessage {
         circle: circle,
         paid: paid,
         cards: cards,
+        seal: unsealed ? null : (seal ?? this.seal),
+        sealedWords: unsealed ? null : (sealedWords ?? this.sealedWords),
+        editSeal: unsealed ? null : (editSeal ?? this.editSeal),
+      );
+
+  /// The same message with its words made [text] (with [mentions]) at [at]: [sealedWords] the hash of the words its own
+  /// seal covers, and [editSeal] the edit's own seal, or none where it came unsigned.
+  HangoutMessage withEdit(String text, List<Mention> mentions, int at, {String? sealedWords, String? editSeal}) => HangoutMessage(
+        id: id,
+        from: from,
+        name: name,
+        text: text,
+        at: this.at,
+        files: files,
+        sticker: sticker,
+        voice: voice,
+        mentions: mentions,
+        poll: poll,
+        note: note,
+        edited: at,
+        reply: reply,
+        thread: thread,
+        circle: circle,
+        paid: paid,
+        cards: cards,
+        seal: seal,
+        sealedWords: seal == null ? null : sealedWords,
+        editSeal: editSeal,
       );
 
   /// The same message as it is fit to show: under another name, with another quote, with no plugin's card
-  /// (HangoutRoom, where the automod finds its own unfit).
+  /// (HangoutRoom, where the automod finds its own unfit). Without its seals: they cover the name, the quote and the
+  /// card it came with, so this copy couldn't be told from a forgery by whoever it was handed on to.
   HangoutMessage fit({required String name, required SpaceReply? reply, required PluginChatNote? note}) => HangoutMessage(
         id: id,
         from: from,
@@ -2532,6 +3254,9 @@ class HangoutMessage {
         if (circle != null) 'cb': circle!.toJson(),
         if (paid != null) 'pr': {for (final e in paid!.entries) if (e.value != null) e.key: e.value!},
         if (cards.isNotEmpty) 'em': [for (final c in cards) c.toJson()],
+        'sl': ?seal,
+        'sh': ?sealedWords,
+        'se': ?editSeal,
       };
 
   /// From what [from] said: its id, words and time; null where it is not a message. A message whose files and sticker
@@ -2579,8 +3304,14 @@ class HangoutMessage {
       circle: BlendTag.fromJson(j['cb']),
       paid: j['pr'] is Map && (j['pr'] as Map).length <= 4 ? (j['pr'] as Map).map((k, v) => MapEntry('$k', v)) : null,
       cards: cards,
+      // As they came, to be checked where it matters (HangoutRoom): a seal that isn't one is not one of its writer's.
+      seal: _sealField(j['sl'], 200),
+      sealedWords: _sealField(j['sh'], 64),
+      editSeal: _sealField(j['se'], 200),
     );
   }
+
+  static String? _sealField(Object? v, int most) => v is String && v.isNotEmpty && v.length <= most ? v : null;
 
   /// As kept on the device and handed over in a history: [toJson] with who wrote it (`f`).
   Map<String, Object> toStored() => {...toJson(), 'f': from};
@@ -2890,4 +3621,9 @@ class SpaceReply {
       text: text.length > most ? '${text.substring(0, most - 1)}…' : text,
     );
   }
+}
+
+/// [HangoutRoom.shape]'s teller.
+class _RoomShape extends ChangeNotifier {
+  void say() => notifyListeners();
 }

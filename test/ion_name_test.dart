@@ -191,4 +191,54 @@ void main() {
     expect(_key('pack-gift-alpha'), findsNothing);
     app.setFlag(packGiftSeenKey(CosmeticPack.alpha), false);
   });
+  // The performance audit of 2026-12-11, finding 4: one moving piece on screen kept Uplink drawing thirty times a
+  // second for as long as it was open, behind other windows too. The clock runs only while the app is in front, and
+  // goes on from where it stopped.
+  testWidgets('the clock stops while the app is behind another, and goes on from there when it is in front again', (tester) async {
+    final clock = IonClock.instance;
+    addTearDown(() {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      while (clock.users > 0) {
+        clock.detach();
+      }
+    });
+    clock.attach();
+    expect(clock.running, isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final front = clock.seconds;
+    for (final behind in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+      tester.binding.handleAppLifecycleStateChanged(behind);
+      expect(clock.running, isFalse, reason: '$behind');
+      expect(clock.users, 1, reason: 'what uses it is still shown');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 5));
+      expect(clock.seconds, front, reason: '$behind: no tick, so nothing is drawn again');
+      expect(tester.binding.transientCallbackCount, 0, reason: '$behind: nothing asks for a frame');
+    }
+    var ticks = 0;
+    void tick() => ticks++;
+    clock.addListener(tick);
+    addTearDown(() => clock.removeListener(tick));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(clock.running, isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ticks, greaterThan(0), reason: 'the pieces are told again');
+    expect(clock.seconds, greaterThan(front));
+    expect(clock.seconds, lessThan(front + 1), reason: 'on from where it stopped, not ten seconds later');
+    // The last piece goes while the app is behind: nothing starts when it comes back.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    clock.detach();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(clock.running, isFalse);
+    // And one shown while the app is behind starts as it comes to the front.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    clock.attach();
+    expect(clock.running, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(clock.running, isTrue);
+    clock.detach();
+    expect(clock.running, isFalse);
+  });
 }

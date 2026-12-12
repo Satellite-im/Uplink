@@ -342,13 +342,93 @@ void main() {
       final held = o.reviewable.single.message;
       expect(await o.approve(o.reviewable.single), isTrue);
       await _settle();
-      // The same id and time with a slur: kept by the relay ahead of the first, so whoever comes later hears it first.
-      hub.kept[channel.chatRoom]!.insert(0, (from: ann.id, bytes: NetCrypto.seal(channel.key, utf8.encode(jsonEncode({'t': 'msg', ...held.toJson(), 'x': 'all niggers out'})))));
+      // The same id and time with a slur, unsigned, as an app from before signatures would: kept by the relay ahead of
+      // the first, so whoever comes later hears it first. (Under the first's own seal it is no message at all: below.)
+      hub.kept[channel.chatRoom]!.insert(0, (from: ann.id, bytes: NetCrypto.seal(channel.key, utf8.encode(jsonEncode({'t': 'msg', ...held.copyWith(unsealed: true).toJson(), 'x': 'all niggers out'})))));
       final b = bob.room(channel);
       await b.open();
       await _settle();
       expect(texts(b), isNot(contains('all niggers out')));
       expect(b.heldMessages.single.verdict.action, AutomodAction.block);
+    });
+
+    // Each message is signed by its writer too (lib/voice/space_seals.dart): what the automod holds keeps its seal,
+    // and is checked like any other.
+    test('a held message whose seal isn\'t its writer\'s leaves the review list', () async {
+      final o = owner.room(channel), a = ann.room(channel);
+      await o.open();
+      await a.open();
+      await _settle();
+      expect(a.send('you are a stupid bitch'), isTrue);
+      await _settle();
+      final held = o.reviewable.single.message;
+      expect(held.handable, isTrue, reason: 'held with its seal');
+      ann.route.send(channel.chatRoom, NetCrypto.seal(channel.key, utf8.encode(jsonEncode({'t': 'msg', ...held.toJson(), 'id': 'a' * 16}))));
+      await _settle();
+      expect([for (final h in o.heldMessages) h.message.id], [held.id], reason: 'the same words and seal under another id');
+    });
+
+    test('a held message let through, and one changed, are handed on signed by another member', () async {
+      final o = owner.room(channel), a = ann.room(channel), b = bob.room(channel);
+      for (final r in [o, a, b]) {
+        await r.open();
+      }
+      await _settle();
+      expect(a.send('you are a stupid bitch'), isTrue);
+      await _settle();
+      expect(await o.approve(o.reviewable.single), isTrue);
+      await _settle();
+      expect(a.send('i know where you live'), isTrue);
+      await _settle();
+      expect(a.edit(a.messages.last, 'see you saturday'), isTrue);
+      await _settle();
+      expect(texts(b), ['you are a stupid bitch', 'see you saturday']);
+      expect([for (final m in b.messages) m.handable], [true, true]);
+      // The relay has none of it, and only Bob is here to ask.
+      hub.kept.clear();
+      await a.close();
+      await o.close();
+      await _settle();
+      final c = cat.room(channel);
+      await c.open();
+      await _settle();
+      expect(texts(c), ['you are a stupid bitch', 'see you saturday'], reason: 'the owner\'s approval is handed on with them');
+    });
+
+    test('a held message taken away doesn\'t come back, from the relay or a device\'s history', () async {
+      final o = owner.room(channel), a = ann.room(channel), b = bob.room(channel);
+      for (final r in [o, a, b]) {
+        await r.open();
+      }
+      await _settle();
+      expect(a.send('i know where you live'), isTrue);
+      await _settle();
+      final held = b.heldMessages.single.message;
+      expect(o.dismiss(o.reviewable.single), isTrue);
+      await _settle();
+      void say(Map<String, Object?> j) => ann.route.send(channel.chatRoom, NetCrypto.seal(channel.key, utf8.encode(jsonEncode(j))));
+      say({'t': 'msg', ...held.toJson()});
+      say({'t': 'hist', 'm': [held.toStored()]});
+      await _settle();
+      for (final r in [o, b]) {
+        expect(r.heldMessages, isEmpty);
+        expect(texts(r), isNot(contains('i know where you live')));
+      }
+    });
+
+    test('a message shown without its unfit quote keeps no seal, so it is never handed on as its writer\'s', () async {
+      final a = ann.room(channel), b = bob.room(channel);
+      await a.open();
+      await b.open();
+      await _settle();
+      expect(a.send('he said it', reply: SpaceReply(id: '9' * 16, from: owner.id, name: 'Matt', text: 'all niggers out')), isTrue);
+      expect(a.send('good morning'), isTrue);
+      await _settle();
+      HangoutMessage of(HangoutRoom r, String words) => r.messages.singleWhere((m) => m.text == words);
+      expect(of(b, 'he said it').reply!.text, '…');
+      expect(of(b, 'he said it').handable, isFalse);
+      expect(of(b, 'good morning').handable, isTrue);
+      expect(of(a, 'he said it').handable, isTrue, reason: 'its writer\'s own copy is whole');
     });
 
     test('an admin\'s rules at the highest version don\'t keep the owner from setting them', () async {

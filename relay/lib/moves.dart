@@ -7,7 +7,8 @@ import 'move.dart';
 
 /// Retired identities: who moved to new keys (the app's docs/COMPROMISE_RECOVERY.md, sections 3 and 4; stage 2). Kept
 /// in `moves.json` beside `handles.json`, the same way (the whole file written to one beside and renamed over), and
-/// kept for good: a few hundred bytes each.
+/// kept for good: a few hundred bytes each. Between writes of the whole file, each change is a line in a file beside it
+/// ([Moves.save]).
 ///
 /// - **One move per old id**, the first valid one this relay takes ([take]), and at most one other that contests it.
 ///   A repeat changes nothing. A move to another new id within [window] of the first contests it; after that it is
@@ -26,10 +27,10 @@ import 'move.dart';
 /// What follows from each change (closing the old id's connections, the username, spreading it to other relays) is the
 /// hub's, told through [listen].
 class Moves {
-  Moves({this.dataDir, DateTime Function()? now, this.farMost = maxFar, this.farADay = farADayFromOne, this.freshADay = freshADayAPlace}) : _now = now ?? DateTime.now;
+  Moves({this.dataDir, DateTime Function()? now, this.farMost = maxFar, this.farADay = farADayFromOne, this.freshADay = freshADayAPlace, this.keptMost = maxKept}) : _now = now ?? DateTime.now;
 
-  /// [maxFar], [farADayFromOne] and [freshADayAPlace], or what a test gives in their place.
-  final int farMost, farADay, freshADay;
+  /// [maxFar], [farADayFromOne], [freshADayAPlace] and [maxKept], or what a test gives in their place.
+  final int farMost, farADay, freshADay, keptMost;
 
   final Directory? dataDir;
   final DateTime Function() _now;
@@ -53,7 +54,7 @@ class Moves {
   void listen(void Function(MoveEntry entry, MoveChange change) f) => _listeners.add(f);
 
   void _tell(MoveEntry e, MoveChange c) {
-    e.far ? _farChanged() : _changed();
+    e.far ? _farChanged() : _changed(e);
     for (final f in List.of(_listeners)) {
       f(e, c);
     }
@@ -114,20 +115,56 @@ class Moves {
   int forgetOldFar() {
     if (_far == 0) return 0;
     final cutoff = _now().millisecondsSinceEpoch - farLife.inMilliseconds;
-    final old = [for (final e in _by.values) if (e.far && e.at < cutoff && (e.contestAt ?? 0) < cutoff) e.o];
-    for (final o in old) {
-      final e = _by.remove(o)!;
-      for (final s in [e.move, ?e.contest]) {
-        final list = _toNew[s.n];
-        list?.remove(o);
-        if (list != null && list.isEmpty) _toNew.remove(s.n);
-      }
-    }
-    if (old.isNotEmpty) {
-      _far -= old.length;
-      _farChanged();
-    }
+    final old = [for (final e in _by.values) if (e.far && e.at < cutoff && (e.contestAt ?? 0) < cutoff) e];
+    old.forEach(_forget);
+    if (old.isNotEmpty) _farChanged();
     return old.length;
+  }
+
+  void _forget(MoveEntry e) {
+    if (_by.remove(e.o) == null) return;
+    if (e.far) _far--;
+    for (final s in [e.move, ?e.contest]) {
+      final list = _toNew[s.n];
+      list?.remove(e.o);
+      if (list != null && list.isEmpty) _toNew.remove(s.n);
+    }
+  }
+
+  // --- how many are kept in all (found by the contracts' second audit, 2026-12-12) ------------------------------------
+  //
+  // What is not far is kept for good, and an old id costs nothing to make. Past [maxKept] a new one takes the place of
+  // the oldest one for an id nobody knows ([MoveEntry.stranger]): never refused for want of room where its old id is a
+  // person's, and never put out by any number of made-up ones once it is here.
+
+  /// The most moves kept that are not [MoveEntry.far]: those of people this relay, or one it keeps, knows are kept past it.
+  static const maxKept = 10000;
+
+  /// Whether an id is somebody this relay knows: it holds a username here, or an account (the hub sets it).
+  bool Function(String id)? knows;
+
+  /// The oldest kept move whose old id nobody knows; null where there is none, or there is room without it.
+  MoveEntry? get _oldestStranger {
+    if (_by.length - _far < keptMost) return null;
+    MoveEntry? oldest;
+    for (final e in _by.values) {
+      if (!e.far && e.stranger && (oldest == null || e.at < oldest.at)) oldest = e;
+    }
+    return oldest;
+  }
+
+  /// Whether one more may be kept, taken at [at]: the oldest of an id nobody knows goes for it where they are full. One
+  /// that is itself a [stranger]'s, and older than that one, is not kept.
+  bool _makeRoom({required bool stranger, required int at}) {
+    if (_by.length - _far < keptMost) return true;
+    final out = _oldestStranger;
+    if (out == null) return !stranger;
+    if (stranger && at < out.at) return false;
+    _forget(out);
+    _gone.add(out.o);
+    _changedNow.remove(out.o);
+    _dirty = true;
+    return true;
   }
 
   /// The move [id] came by as a new id: the newest whose one claimant it is (uncontested, or a contest the other gave
@@ -193,11 +230,12 @@ class Moves {
     final had = old is String ? _by[old] : null;
     // A repeat is known without a signature checked.
     if (had != null && (had.move.sameAs(json) || (had.contest?.sameAs(json) ?? false))) {
-      // Said here by its own install: no longer one heard only from afar.
-      if (!far && had.far) _near(had);
+      // Said here by its own install: no longer one heard only from afar, and told as one taken now is (the others
+      // were never told of it: [near]).
+      if (!far && had.far && _mayComeNear(place, now) && _near(had)) _tell(had, MoveChange.changed);
       if (listed && had.move.sameAs(json) && !had.listed && now.millisecondsSinceEpoch - had.at < window.inMilliseconds && had.contest == null) {
         had.listed = true;
-        _changed();
+        _changed(had);
       }
       return (take: MoveTake.repeat, entry: had);
     }
@@ -210,23 +248,45 @@ class Moves {
     }
     final m = MoveStatement.check(json, now: now);
     if (m == null) return (take: MoveTake.bad, entry: had);
-    if (had != null && !far && had.far) _near(had);
-    return _takeChecked(m, listed: listed, at: ms, far: far);
+    if (had == null && !far && !_makeRoom(stranger: _isStranger(m.o), at: ms)) return (take: MoveTake.busy, entry: null);
+    final came = had != null && !far && had.far && _mayComeNear(place, now) && _near(had);
+    final took = _takeChecked(m, listed: listed, at: ms, far: far);
+    if (came && took.take != MoveTake.contested) _tell(had, MoveChange.changed);
+    return took;
   }
 
-  /// [e] was heard here, or from a relay this one keeps: one of this relay's own from now.
-  void _near(MoveEntry e) {
-    if (!e.far) return;
+  bool _isStranger(String old) => !(knows?.call(old) ?? false);
+
+  /// [e] was heard here, or from a relay this one keeps ([known]: which says the old id is a person's): one of this
+  /// relay's own from now, where there is room for it among them.
+  /// Whether it is.
+  bool _near(MoveEntry e, {bool known = false}) {
+    if (!e.far) return true;
+    final stranger = !known && _isStranger(e.o);
+    if (!_makeRoom(stranger: stranger, at: e.at)) return false;
     e.far = false;
+    e.stranger = stranger;
     _far--;
-    _changed();
+    _changed(e);
     _farChanged();
+    near?.call(e.o);
+    return true;
   }
+
+  /// Told of the old id of a move that was [MoveEntry.far] and is this relay's own from now, before anything is told of
+  /// the move itself: federation says it on to other relays from then (it sets this).
+  void Function(String old)? near;
+
+  /// Whether [place] may have a far move made this relay's own today: one of the [freshADay] it may say. (Said by one
+  /// install after another, those of a stranger's relay would otherwise come in past every limit.)
+  bool _mayComeNear(String place, DateTime now) => place.isEmpty || place.endsWith('|') || _mayAdd('place:$place', freshADay, now.millisecondsSinceEpoch);
 
   ({MoveTake take, MoveEntry? entry}) _takeChecked(MoveStatement m, {required bool listed, required int at, bool far = false}) {
     final had = _by[m.o];
     if (had == null) {
-      final e = _by[m.o] = MoveEntry(m, listed: listed, at: at)..far = far;
+      final e = _by[m.o] = MoveEntry(m, listed: listed, at: at)
+        ..far = far
+        ..stranger = _isStranger(m.o);
       if (far) _far++;
       _index(e);
       _tell(e, MoveChange.taken);
@@ -304,21 +364,35 @@ class Moves {
     }
     final now = _now();
     final nowMs = now.millisecondsSinceEpoch;
+    final at = json['at'] is int && (json['at'] as int) < nowMs ? json['at'] as int : nowMs;
+    final old = json['move'] is Map ? (json['move'] as Map)['o'] : null;
+    // Somebody's where either relay knows them.
+    final stranger = json['stranger'] == true && old is String && _isStranger(old);
+    if (stranger && !_by.containsKey(old)) {
+      // Full, and no newer than any it could take the place of: not looked at, so its signatures cost nothing. (A relay
+      // says again the moves of a month as it links: two full ones would hand each other the same ones for ever.)
+      final out = _oldestStranger;
+      if (_by.length - _far >= keptMost && (out == null || at <= out.at)) return false;
+    }
     final m = json['move'] is Map ? _checkKnown(json['move'], now) : null;
     if (m == null) return false;
     final c = json['contest'] is Map ? _checkKnown(json['contest'], now) : null;
     if (c != null && (c.o != m.o || c.n == m.n)) return false;
-    final at = json['at'] is int && (json['at'] as int) < nowMs ? json['at'] as int : nowMs;
     final theirListed = json['listed'] == true, theirContestListed = json['contestListed'] == true;
     var e = _by[m.o];
-    if (e != null && e.far) _near(e);
+    if (e != null && e.far) _near(e, known: !stranger);
     final created = e == null;
     var change = created ? MoveChange.taken : MoveChange.changed;
     var changed = false;
     if (e == null) {
-      e = _by[m.o] = MoveEntry(m, listed: theirListed, at: at);
+      if (!_makeRoom(stranger: stranger, at: at)) return false;
+      e = _by[m.o] = MoveEntry(m, listed: theirListed, at: at)..stranger = stranger;
       changed = true;
     } else {
+      if (e.stranger && !stranger) {
+        e.stranger = false;
+        changed = true;
+      }
       // A claim this relay doesn't have: its contest, where it has none.
       void claim(MoveStatement s, bool listed) {
         if (e!.move.n == s.n || e.contest?.n == s.n || e.contest != null) return;
@@ -409,11 +483,52 @@ class Moves {
   // --- what is kept ---------------------------------------------------------------------------------------------------
 
   File? get _file => dataDir == null ? null : File('${dataDir!.path}/moves.json');
+  late final KeptWhole? _kept = _file == null ? null : KeptWhole(_file as File);
   bool _dirty = false;
+
+  /// What changed since [save] last wrote it down: the old ids of the moves that did, and of those let go.
+  final Set<String> _changedNow = {}, _gone = {};
 
   /// A move changed. One that is far is in the far file, and waits for that file's own write: the hub writes this one
   /// at every change, which a relay that isn't kept must not be able to ask for.
-  void _changed() => _dirty = true;
+  void _changed(MoveEntry e) {
+    _gone.remove(e.o);
+    _changedNow.add(e.o);
+    _dirty = true;
+  }
+
+  /// What changed since moves.json was last written whole, a line each (`{"e": <MoveEntry>}`, or `{"d": old id}` for one
+  /// let go), and the lines a whole write under way is putting into moves.json, until it is the file.
+  File? get _lines => dataDir == null ? null : File('${dataDir!.path}/moves-new.log');
+  File? get _linesOld => dataDir == null ? null : File('${dataDir!.path}/moves-new.old.log');
+
+  /// How long changes wait for the next write of the whole file: each is on disk as a line meanwhile.
+  static const wholeAfter = Duration(seconds: 10);
+  Timer? _wholeSoon;
+
+  /// Whether lines are waiting to be put into moves.json.
+  bool _linesWait = false;
+
+  Map<String, Object?> _all() => {'v': 1, 'moves': {for (final e in _by.entries) if (!e.value.far) e.key: e.value.toJson()}};
+
+  /// The lines so far are in what is about to be written: set aside until it is the file. Where an earlier write failed,
+  /// its lines are still aside: these go after them.
+  void _setLinesAside() {
+    final f = _lines!, old = _linesOld!;
+    if (!f.existsSync()) return;
+    if (!old.existsSync()) {
+      f.renameSync(old.path);
+      return;
+    }
+    old.writeAsBytesSync([10, ...f.readAsBytesSync()], mode: FileMode.append, flush: true);
+    f.deleteSync();
+  }
+
+  void _dropLines() {
+    for (final f in [_lines!, _linesOld!]) {
+      if (f.existsSync()) f.deleteSync();
+    }
+  }
 
   /// Moves heard only from relays not kept, in `moves-far.json`: written soon after one changes, off this thread
   /// ([KeptWhole.soon]), once for a run of them, and before [flush] returns.
@@ -441,7 +556,7 @@ class Moves {
     for (final (f, far) in [(_file, false), (_farFile, true)]) {
       if (f == null || !f.existsSync()) continue;
       try {
-        final all = (jsonDecode(f.readAsStringSync()) as Map)['moves'] as Map;
+        final all = (KeptWhole.read(f) as Map)['moves'] as Map;
         for (final v in all.values) {
           final e = MoveEntry.fromJson(v);
           if (e == null || _by.containsKey(e.o)) continue;
@@ -454,26 +569,106 @@ class Moves {
         stderr.writeln('${f.path} could not be read ($e): the moves in it are not known until it is put right.');
       }
     }
+    _loadLines();
     forgetOldFar();
   }
 
-  /// Writes moves.json where anything changed (to a file beside, renamed over, the relay's own user's alone to read).
-  /// With [force], the far moves' file too, before this returns ([flush]).
-  void save({bool force = false}) {
-    final f = _file;
-    if (f == null) return;
-    if (force) flush();
-    if (!_dirty && !force) return;
-    try {
-      KeptWhole.writeOwnerOnly(f, jsonEncode({'v': 1, 'moves': {for (final e in _by.entries) if (!e.value.far) e.key: e.value.toJson()}}));
-      _dirty = false;
-    } catch (e) {
-      stderr.writeln('moves.json could not be written: $e');
+  /// The changes since moves.json was last whole (a relay stopped short of it), put into it at once.
+  void _loadLines() {
+    if (dataDir == null) return;
+    var any = false;
+    for (final f in [_linesOld!, _lines!]) {
+      if (!f.existsSync()) continue;
+      any = true;
+      final List<String> lines;
+      try {
+        lines = const LineSplitter().convert(utf8.decode(f.readAsBytesSync(), allowMalformed: true));
+      } catch (e) {
+        stderr.writeln('${f.path} could not be read ($e): the moves in it are not known until it is put right.');
+        return;
+      }
+      for (final line in lines) {
+        final Object? said;
+        try {
+          said = jsonDecode(line);
+        } catch (_) {
+          // The last line of a relay stopped as it wrote it: never answered as taken.
+          continue;
+        }
+        if (said is! Map) continue;
+        final d = said['d'];
+        final e = d is String ? null : MoveEntry.fromJson(said['e']);
+        final had = _by[d is String ? d : e?.o];
+        if (had != null) _forget(had);
+        if (e == null) continue;
+        _by[e.o] = e;
+        _index(e);
+      }
     }
+    if (any) save(force: true);
   }
 
-  /// The far moves' file written now, where it waits: for the relay as it stops.
+  /// Writes down what changed, before this returns: a line for each ([_lines]), so a move answered as taken is on disk
+  /// however many come, and moves.json whole [wholeAfter] later, off this thread, once for a run of them. It was
+  /// written whole at every change, which made each move cost as much as all that were kept. With [force], moves.json
+  /// and the far moves' file themselves, before this returns.
+  void save({bool force = false}) {
+    if (_file == null) return;
+    if (force) {
+      _linesWait = true;
+      return flush();
+    }
+    if (!_dirty) return;
+    final f = _lines!;
+    try {
+      if (!f.existsSync()) {
+        f.parent.createSync(recursive: true);
+        f.createSync();
+        KeptWhole.ownerOnly(f.path);
+      }
+      // A line of its own whatever is before it: one cut short (a full disk) would take the next with it.
+      final out = StringBuffer('\n');
+      for (final o in _gone) {
+        out.writeln(jsonEncode({'d': o}));
+      }
+      for (final o in _changedNow) {
+        final e = _by[o];
+        if (e != null && !e.far) out.writeln(jsonEncode({'e': e.toJson()}));
+      }
+      f.writeAsStringSync('$out', mode: FileMode.append, flush: true);
+      _dirty = false;
+      _gone.clear();
+      _changedNow.clear();
+    } catch (e) {
+      stderr.writeln('${f.path} could not be written: $e');
+    }
+    _linesWait = true;
+    _wholeSoon ??= Timer(wholeAfter, () {
+      _wholeSoon = null;
+      if (!_linesWait) return;
+      _linesWait = false;
+      _kept!.soon(() {
+        _setLinesAside();
+        return _all();
+      }, done: () {
+        final old = _linesOld!;
+        if (old.existsSync()) old.deleteSync();
+      });
+    });
+  }
+
+  /// moves.json and the far moves' file written now, where either waits: for the relay as it stops.
   void flush() {
+    _wholeSoon?.cancel();
+    _wholeSoon = null;
+    if (_kept != null && (_linesWait || _dirty || _kept.waiting)) {
+      if (_kept.now(_all())) {
+        _linesWait = _dirty = false;
+        _gone.clear();
+        _changedNow.clear();
+        _dropLines();
+      }
+    }
     _farSoon?.cancel();
     _farSoon = null;
     if (!_farDirty || _farKept == null) return;
@@ -502,7 +697,8 @@ enum MoveTake {
   /// Not a move statement, or one that doesn't check.
   bad,
 
-  /// Not looked at: too many new moves from where it came today, or as many kept from relays not kept as may be.
+  /// Not looked at: too many new moves from where it came today, or as many kept from relays not kept as may be, or as
+  /// many kept in all and none of them to let go for it.
   busy,
 }
 
@@ -554,6 +750,10 @@ class MoveEntry {
   /// ([Moves.since] leaves it out; federation's `tellMove` should). This relay's own: never said to another.
   bool far = false;
 
+  /// Its old id is nobody this relay knows, nor a relay that said it ([Moves.knows]): one of those let go where too many
+  /// are kept ([Moves.maxKept]). Said to another relay, which may know them.
+  bool stranger = false;
+
   /// Who holds the old id's username, links and number on this relay now (the hub keeps it as it moves them): the new
   /// id, the old one while frozen, null before anything was moved. This relay's own: never said to another.
   String? holder;
@@ -581,6 +781,7 @@ class MoveEntry {
         'wasntAt': ?wasntAt,
         if (released.isNotEmpty) 'released': released.toList(),
         if (settled) 'settled': true,
+        if (stranger) 'stranger': true,
         'holder': ?holder,
       };
 
@@ -597,6 +798,7 @@ class MoveEntry {
     e.wasntAt = j['wasntAt'] is int ? j['wasntAt'] as int : null;
     if (j['released'] is List) e.released.addAll((j['released'] as List).whereType<String>());
     e.settled = j['settled'] == true;
+    e.stranger = j['stranger'] == true;
     e.holder = j['holder'] is String ? j['holder'] as String : null;
     return e;
   }

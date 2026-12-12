@@ -1,0 +1,95 @@
+# What counts as a secret committed by mistake (tool/ci/security.mjs, with gitleaks). The scanner's own rules, some of
+# our own, and what is public by nature or made up for a test, so that what is left is worth a look.
+#
+# To leave something out, describe the KIND of thing it is, here, and why it is no secret. Never a line number, and
+# never the value of something that is a real secret: a real one is changed where it is used, not left out here.
+title = "Uplink"
+
+[extend]
+useDefault = true
+
+# --- ours -------------------------------------------------------------------------------------------------------------
+
+[[rules]]
+id = "uplink-recovery-phrase"
+description = "A wallet's or an account's recovery phrase"
+regex = '''(?i)(?:mnemonic|seed[_ -]?(?:phrase|words)|recovery[_ -]?(?:phrase|words))["']?\s*[:=]\s*["'`]([a-z]{3,8}(?: [a-z]{3,8}){11,23})["'`]'''
+keywords = ["mnemonic", "seed", "recovery"]
+
+[[rules]]
+id = "uplink-private-key-hex"
+description = "A 32-byte private key written in hex (a chain key, an update-signing key, a relay's signer)"
+regex = '''(?i)(?:private|signer|signing|payer|owner|deployer|minter|secret)[_-]?(?:key|scalar)?["']?\s*[:=]\s*["'`]?(?:0x)?([0-9a-f]{64})(?:[^0-9a-f]|$)'''
+keywords = ["private", "signer", "signing", "payer", "owner", "deployer", "minter", "secret"]
+entropy = 3.2
+
+[[rules]]
+id = "uplink-wireguard-key"
+description = "A WireGuard private or preshared key in a configuration"
+regex = '''(?im)^\s*(?:PrivateKey|PresharedKey)\s*=\s*([A-Za-z0-9+/]{43}=)\s*$'''
+keywords = ["privatekey", "presharedkey"]
+
+[[rules]]
+id = "uplink-posthog-personal-key"
+description = "A PostHog personal key, which reads and writes the account (the project's own phc_ key is public)"
+regex = '''\b(phx_[A-Za-z0-9]{30,})\b'''
+keywords = ["phx_"]
+
+[[rules]]
+id = "uplink-vultr-key"
+description = "A Vultr API key"
+regex = '''(?i)vultr[\w .-]{0,20}["']?\s*[:=]\s*["'`]?([A-Z0-9]{36})\b'''
+keywords = ["vultr"]
+
+# --- public by nature -------------------------------------------------------------------------------------------------
+
+[[allowlists]]
+description = "An address or a contract on a chain (a 'token' is one), and an account's public did:key"
+regexes = [
+  '''^0x[0-9a-fA-F]{40}$''',
+  '''^z(?:Dna|6Mk)[1-9A-HJ-NP-Za-km-z]{30,}$''',
+]
+
+[[allowlists]]
+description = "Keys every visitor's browser is given: PostHog's project key, reCAPTCHA's site key"
+regexes = ['''^phc_[A-Za-z0-9]+$''', '''^6L[A-Za-z0-9_-]{38}$''']
+
+[[allowlists]]
+description = "The WebSocket handshake's sample nonce (RFC 6455), and placeholders that count up"
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==''', '''^(?:0123456789abcdef){2,}$''', '''^(?:ntn_)?abcdefghijklmnop''']
+
+[[allowlists]]
+description = "The public key an app names itself by to the relay, in the relay API's pages and their sample values"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''(?i)x-ghost-key: ''', '''\bconst KEY_(?:HEX|B64) = ''']
+
+[[allowlists]]
+description = "An element's name in the pages of the Uplink written in Rust (2023 and 2024), still on public branches"
+targetRules = ["generic-api-key"]
+regexes = ['''^encrypted-notification-[0-9]+$''']
+paths = ['''^ui/src/.*\.rs$''']
+condition = "AND"
+
+# --- made up for a test -----------------------------------------------------------------------------------------------
+
+# The scanner's catch-all rule alone: a token of a real service (GitHub, AWS, Notion, Slack…) has a rule of its own, and
+# those, and ours above but for the two kinds of raw key, read the tests as they do everything else.
+[[allowlists]]
+description = "Keys, rooms and tokens tests are written with, and shared test vectors"
+targetRules = ["generic-api-key", "uplink-private-key-hex", "uplink-wireguard-key"]
+paths = [
+  '''(?:^|/)(?:test|tests|integration_test)/''',
+  '''(?:_test\.(?:dart|mjs|go)|\.test\.ts|\.t\.sol|/tests\.rs)$''',
+  '''(?:^|/)tool/desk_vectors\.mjs$''', # writes test/desk_vectors.json, from keys fixed for it
+]
+
+[[allowlists]]
+description = "Sealed text in the desktop link's test vectors, which begins as a Grafana key does"
+targetRules = ["grafana-api-key"]
+paths = ['''(?:^|/)test/desk_vectors\.json$''']
+
+[[allowlists]]
+description = "Lock files: a package's name and checksum"
+targetRules = ["generic-api-key"]
+paths = ['''(?:^|/)(?:Cargo|pubspec|Podfile)\.lock$''', '''(?:^|/)(?:package-lock\.json|go\.sum)$''']

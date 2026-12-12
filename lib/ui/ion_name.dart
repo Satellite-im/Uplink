@@ -26,6 +26,11 @@ import 'package:glacier/glacier.dart';
 
 /// The one clock every Ion name on screen runs by: started as the first is shown, stopped as the last goes, and
 /// ticking [fps] times a second, which is smooth for a flicker and half the work of every frame.
+///
+/// It runs only while the app is in front. Every tick redraws each moving piece into its picture and then the whole
+/// window, and one nameplate left on screen kept Uplink at most of a processor core for as long as it was open,
+/// behind other windows too (the performance audit of 2026-12-11, finding 4; Matt's 0.13.62). In the background the
+/// pieces hold the picture they had, and go on from it when the app is in front again.
 class IonClock extends ChangeNotifier {
   IonClock._();
   static final instance = IonClock._();
@@ -44,11 +49,17 @@ class IonClock extends ChangeNotifier {
   @visibleForTesting
   int get users => _users;
 
+  /// Whether it is ticking, for a test.
+  @visibleForTesting
+  bool get running => _ticker?.isActive ?? false;
+
+  AppLifecycleListener? _front;
+
   void attach() {
     _users++;
     if (_users == 1) {
-      _ticker ??= Ticker(_tick, debugLabel: 'IonClock');
-      _ticker!.start();
+      _front ??= AppLifecycleListener(onStateChange: (_) => _run());
+      _run();
     }
   }
 
@@ -56,6 +67,25 @@ class IonClock extends ChangeNotifier {
     if (_users == 0) return;
     _users--;
     if (_users == 0) {
+      _run();
+      _front?.dispose();
+      _front = null;
+    }
+  }
+
+  /// In front: the window has the keyboard. Where the platform has not said (a test, the first moment), it is.
+  static bool get _inFront {
+    final state = SchedulerBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  /// Ticking while something uses it and the app is in front; stopped otherwise, the time kept for the next start.
+  void _run() {
+    final on = _users > 0 && _inFront;
+    if (on == running) return;
+    if (on) {
+      (_ticker ??= Ticker(_tick, debugLabel: 'IonClock')).start();
+    } else {
       _offset = _seconds;
       _lastFrame = -1;
       _ticker?.stop();
@@ -69,6 +99,21 @@ class IonClock extends ChangeNotifier {
     _lastFrame = frame;
     _seconds = s;
     notifyListeners();
+  }
+}
+
+/// What is under it moves only while [moving], and stands still otherwise, as it does under reduced motion: that is
+/// what every piece on [IonClock] reads (the nameplates, the frames, the name effects). For a piece that is always
+/// on screen, so that it asks for frames only while someone is looking at it.
+class MovesOnlyWhen extends StatelessWidget {
+  const MovesOnlyWhen({super.key, required this.moving, required this.child});
+  final bool moving;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return MediaQuery(data: mq.copyWith(disableAnimations: mq.disableAnimations || !moving), child: child);
   }
 }
 

@@ -25,6 +25,18 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.64', '2026-12-12', [
+    'Removed means removed: a device taken off your account loses its keys, its copy of your wallet\'s key and My files at once. For one that was lost or stolen, Uplink also tells you to start over with new keys.',
+    'Starting over, even if interrupted: if the connection drops or Uplink closes while you change to new keys, it carries on by itself and shows how far it has got.',
+    'Videos that are what they say: a file is checked to be a real video or sound before it plays, and one on your device can\'t make Uplink contact an address.',
+    'Stricter with received files: more kinds of file that run something are shown in their folder and not opened, and a file whose name hides what it is gets looked at first.',
+    'Signed out, and cleared: signing out of a network also clears the names, numbers and pictures it left in Uplink, and holds if you were offline when you did it.',
+    'Signed by who wrote it: messages, edits and deletions in a circle\'s spaces carry their writer\'s signature.',
+    'Encryption, reviewed again: what a second AI review of Uplink\'s encryption found is fixed.',
+    'Calmer and lighter: the nameplate at the foot of the sidebar stays still until you point at it, and busy circle chats ask less of your device.',
+    'Plugins from a file on Linux: you can pick a plugin file there, and load it again after changing it.',
+    'Claude\'s browser starts again: if the browser is slow to start during a task, Claude tries again and carries on.',
+  ]),
   ReleaseNotes('0.13.63', '2026-12-12', [
     'Safer files from other networks: a program someone sends you there is shown in its folder, never opened from the chat, and files Uplink saves from those networks are marked as from the internet.',
     'Your username, signed only by you: Uplink puts a username on Monad, or gives one up there, only when it is your own.',

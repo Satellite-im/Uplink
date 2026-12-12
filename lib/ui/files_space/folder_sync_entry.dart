@@ -12,6 +12,7 @@ import 'package:glacier/glacier.dart';
 
 import '../../art/app_icon.dart';
 import '../../art/lucide.g.dart';
+import '../../desktop/windows_programs.dart';
 import '../../files/folder_sync.dart';
 import '../../kit/settings_kit.dart';
 import '../../kit/settings_type.dart';
@@ -31,7 +32,7 @@ Future<String?> pickSyncFolder([String drive = 'My files', String? prompt]) asyn
     if (PlatformInfo.isMacOS) ('osascript', ['-e', 'POSIX path of (choose folder with prompt "$words")']),
     if (PlatformInfo.isWindows)
       (
-        'powershell',
+        windowsPowerShell,
         [
           '-NoProfile',
           '-STA',

@@ -1,0 +1,5 @@
+# Reads how long and how tangled each function is in Go, Rust, JavaScript, TypeScript, C, C++, Swift and Kotlin for
+# the code quality report (tool/ci/messaging-quality.yml). With hashes, so pip takes these files and no others.
+lizard==1.26.1 --hash=sha256:344e2bfb1b41d31207223ba844fac1f84da80053edf901b3df4ee051b152d0f5
+pygments==2.21.0 --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9
+pathspec==1.1.1 --hash=sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189

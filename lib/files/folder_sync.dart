@@ -769,7 +769,8 @@ class StoreDrive implements SyncDrive {
       if (store.transfers.length == before) throw const SyncSkip('can\'t be read or written');
       t = store.transfers.last;
     }
-    while (t.state == TransferState.queued || t.state == TransferState.running) {
+    // Taken off the store's list (stopped there, or the account left): it ends no other way.
+    while ((t.state == TransferState.queued || t.state == TransferState.running) && store.transfers.contains(t)) {
       await Future<void>.delayed(tick);
     }
     if (t.state != TransferState.done) {
@@ -982,6 +983,9 @@ class FolderSync extends ChangeNotifier {
   /// waits for; and whether the drive changed while a pass ran, which then runs again.
   void Function()? _unwatch;
   bool _watching = false, _again = false;
+
+  /// Counted up each time the drive goes ([driveGone]): a watch still being set up then is not kept.
+  int _left = 0;
   Timer? _soon;
 
   /// Watches the drive while a folder is chosen. Tried again at each pass until there is something to watch (the
@@ -990,6 +994,7 @@ class FolderSync extends ChangeNotifier {
     final watch = _watch;
     if (watch == null || _root == null || _unwatch != null || _watching) return;
     _watching = true;
+    final left = _left;
     void Function()? end;
     try {
       end = await watch(_driveChanged);
@@ -998,7 +1003,8 @@ class FolderSync extends ChangeNotifier {
       _watching = false;
     }
     // Stopped, or watched already, while it was being set up.
-    if (_root == null || _unwatch != null) return end?.call();
+    // Or the drive gone ([driveGone]): what was set up is of before.
+    if (_root == null || _unwatch != null || left != _left) return end?.call();
     _unwatch = end;
   }
 
@@ -1116,6 +1122,15 @@ class FolderSync extends ChangeNotifier {
     Analytics.instance.capture(UsageEvent.folderSynced, {'with': space == null ? 'own_files' : 'space'});
     unawaited(pass());
     return null;
+  }
+
+  /// The drive is no longer this device's to read (out of its account: Account._forgetHere): it is not watched any
+  /// more and a pass under way stops. The folder stays chosen, and nothing is removed from it; a pass finds no drive
+  /// until an account is signed in to again.
+  void driveGone() {
+    _gen++;
+    _left++;
+    _stopWatch();
   }
 
   /// Stops syncing. Nothing is removed from the folder or from the drive.

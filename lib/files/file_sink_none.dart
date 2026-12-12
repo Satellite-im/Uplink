@@ -17,6 +17,14 @@ class HeldFiles {
     return Uint8List.sublistView(b, 0, most);
   }
 
+  /// [length] bytes of what is held under [url] from [from], fewer at its end; null where it was let go.
+  static Future<Uint8List?> part(String url, int from, int length) async {
+    final b = _held[url];
+    if (b == null) return null;
+    final start = from.clamp(0, b.length);
+    return Uint8List.sublistView(b, start, (start + length).clamp(start, b.length));
+  }
+
   /// Lets [url] go.
   static void release(String url) => _held.remove(url);
 

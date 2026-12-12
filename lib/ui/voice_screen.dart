@@ -1792,7 +1792,7 @@ class SpaceLiveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return ListenableBuilder(
-      listenable: Voice.instance,
+      listenable: Voice.instance.people,
       builder: (context, _) {
         final v = Voice.instance;
         final inIt = v.inChannel(channel);

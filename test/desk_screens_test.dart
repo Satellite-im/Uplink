@@ -12,6 +12,7 @@ import 'package:ghost_messaging/ui/nav_style.dart';
 import 'package:ghost_messaging/desktop/link/crypto.dart';
 import 'package:ghost_messaging/desktop/link/link.dart';
 import 'package:ghost_messaging/desktop/main.dart';
+import 'package:ghost_messaging/desktop/platform.dart' show computerWord;
 import 'package:ghost_messaging/desktop/remote.dart';
 import 'package:ghost_messaging/desktop/store.dart';
 import 'package:ghost_messaging/ui/nav_bar.dart';
@@ -107,6 +108,10 @@ class _Mac implements UpdateHost {
 
 /// An item of the navigation bar at the sidebar's foot, by its label.
 Finder _nav(String label) => find.byWidgetPredicate((w) => w is GlacierPressable && w.semanticLabel == label);
+
+/// The computer's own section, named for what the tests run on: the Mac's here, "Kept on this computer" on Linux in CI
+/// (tool/ci/messaging-tests.yml).
+String get _kept => 'Kept on this $computerWord';
 
 Finder _button(String label) => find.byWidgetPredicate((w) => w is IconTap && w.label == label);
 
@@ -340,7 +345,7 @@ void main() {
       // is Settings' first section again since 2026-12-04, after the Marketplace's ring.
       // Fewer sections, each a page of what were several (GMFB-112): Chat background, Emoji and Effects are Appearance's,
       // Encryption, Blocked and Archived Privacy's.
-      for (final label in ['Plugins', 'Your phone', 'Me', 'Appearance', 'Messages', 'Privacy', 'Kept on this Mac', 'About']) {
+      for (final label in ['Plugins', 'Your phone', 'Me', 'Appearance', 'Messages', 'Privacy', _kept, 'About']) {
         expect(find.text(label), findsWidgets, reason: '$label is a section of a computer\'s Settings');
       }
       for (final label in ['Your number', 'Android', 'Notifications', 'Receipts', 'Computers', 'Ghost Keyboard', 'Routes', 'Developer', 'This phone']) {
@@ -394,7 +399,7 @@ void main() {
       await shoot('5-settings-kept', paired('local'), dark: dark, then: () async {
         await tester.tap(_nav('Settings'));
         await tester.pump(const Duration(milliseconds: 120));
-        await section('Kept on this Mac');
+        await section(_kept);
       });
       expect(find.text('Clear what is kept'), findsOneWidget);
       // The Settings ring's own menu, with the other button: every section by name, to open Settings there (Matt,
@@ -403,12 +408,12 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('nav-settings')), buttons: kSecondaryButton);
       });
       expect(find.byType(SettingsScreen), findsNothing);
-      expect(find.text('Kept on this Mac'), findsOneWidget);
+      expect(find.text(_kept), findsOneWidget);
       // A small list hung over the ring, in the sidebar (Matt: "too large and way too wide", of the sheet across
       // the window it first was), with the Mac's own sections under "This Mac".
       expect(tester.getRect(find.byType(GlacierMenuItem).first).right, lessThan(390), reason: 'in the sidebar, at most 380 wide');
       expect(tester.getRect(find.byType(GlacierMenuItem).first).width, lessThan(250));
-      expect(find.descendant(of: find.byType(GlacierMenuLabel), matching: find.text('THIS MAC')), findsOneWidget);
+      expect(find.descendant(of: find.byType(GlacierMenuLabel), matching: find.text('THIS ${computerWord.toUpperCase()}')), findsOneWidget);
       // It stands clear of the pill, a gap between the two: nothing of it lies on the bar or under it (Matt,
       // 2026-11-14: "the context menu is rendering behind the navbar", of a menu whose foot lay on the pill's edge).
       final pillTop = tester.getRect(find.descendant(of: find.byType(NavPill), matching: find.byType(ClipRRect)).first).top;
@@ -416,16 +421,16 @@ void main() {
       expect(menuRows, findsWidgets);
       expect(tester.getRect(menuRows.last).bottom, lessThanOrEqualTo(pillTop - 4), reason: 'the menu ends above the pill');
       // A long list of sections scrolls inside the menu.
-      await tester.ensureVisible(find.text('Kept on this Mac'));
+      await tester.ensureVisible(find.text(_kept));
       await tester.pump(const Duration(milliseconds: 60));
-      await tester.tap(find.text('Kept on this Mac'));
+      await tester.tap(find.text(_kept));
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Clear what is kept'), findsOneWidget);
       // Its row in Settings' list, far down it, has been brought into view.
-      expect(find.descendant(of: find.byType(SettingsList), matching: find.text('Kept on this Mac')).hitTestable(), findsOneWidget);
+      expect(find.descendant(of: find.byType(SettingsList), matching: find.text(_kept)).hitTestable(), findsOneWidget);
       // In the smallest window the Mac allows, the two are still side by side.
       tester.view.physicalSize = const Size(760 * 2.0, 520 * 2.0);
       await shoot('5-settings-small', paired('local'), dark: dark, then: () async {

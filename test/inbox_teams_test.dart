@@ -260,6 +260,15 @@ void main() {
     await again.refresh();
     expect(again.chats.length, 2);
     expect(grants.last, 'refresh r2');
+    // Signed out, the pictures brought down go; and so does what an earlier sign-out left, as the app starts.
+    final pictures = File(file).parent;
+    await again.clearLeft(app);
+    expect(pictures.existsSync(), isTrue, reason: 'signed in');
+    await again.signOut();
+    expect(pictures.existsSync(), isFalse);
+    File(file).createSync(recursive: true);
+    await again.clearLeft(app);
+    expect(pictures.existsSync(), isFalse);
     again.dispose();
   });
 

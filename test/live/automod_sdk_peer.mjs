@@ -1,6 +1,6 @@
 // The SDK's side of automod_sdk_live_test.dart: one install of uplink-sdk's TypeScript library in the space whose link
 // is argv[3], on the hub argv[4] under the name argv[5], from the checkout argv[2]. Reads a command a line on stdin
-// ({do: send | approve | rules, ...}) and answers a line of JSON for each: {state} of what it shows and holds.
+// ({do: send | edit | delete | approve | rules, ...}) and answers a line of JSON for each: {state} of what it shows and holds.
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
@@ -25,6 +25,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     let id;
     if (c.do === 'send') id = (await chat.send(c.text, { embeds: c.embeds })).id;
     if (c.do === 'approve') chat.approve(c.id);
+    if (c.do === 'edit') chat.edit(c.id, c.text);
+    if (c.do === 'delete') chat.delete(c.id);
     if (c.do === 'rules') chat.setAutomod({ ...chat.automod, level: c.level });
     if (c.do === 'close') {
       h.close();

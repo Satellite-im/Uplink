@@ -72,6 +72,19 @@ LucideIcon noteIcon(String note) {
 }
 
 final List<(List<String>, LucideIcon)> _noteIcons = [
+  // 0.13.64: what a removed device lets go of (lib/account, lib/files), starting over (lib/account/recovery.dart), the look
+  // into a video before it plays (lib/files/media_inside.dart), received files and signing out (lib/files/received_file.dart,
+  // lib/inbox), authors' signatures in spaces, and nameplates at rest.
+  (['removed means removed'], Lucide.smartphone),
+  (['starting over, even if interrupted'], Lucide.refreshCw),
+  (['videos that are what they say'], Lucide.film),
+  (['stricter with received files'], Lucide.shieldCheck),
+  (['signed out, and cleared'], Lucide.logOut),
+  (['signed by who wrote it'], Lucide.penLine),
+  (['encryption, reviewed again'], Lucide.lock),
+  (['calmer and lighter'], Lucide.pause),
+  (['plugins from a file on linux'], Lucide.puzzle),
+  (['claude\'s browser starts again'], Lucide.bot),
   // 0.13.63: programs sent on a network not opened from the chat (lib/files/received_file.dart), and a username signed
   // for only where it is this install's own (lib/me/me.dart, lib/me/name_chain.dart).
   (['safer files from other networks'], Lucide.shieldCheck),

@@ -1,0 +1,9 @@
+# The Dart tool the code quality report runs (tool/ci/messaging-quality.yml): how long and how tangled each function
+# is, and what nothing uses. A package of its own, so neither it nor the analyzer it brings is in the app's own
+# pubspec.lock. pubspec.lock beside this pins all of it; docs/QUALITY.md says how to move it on.
+name: uplink_quality_tools
+publish_to: none
+environment:
+  sdk: ^3.13.0
+dependencies:
+  dart_code_linter: 4.4.5

@@ -12,7 +12,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
 import '../relay_host/address.dart';
 import 'home_record.dart' show goodRelayHost;
@@ -136,15 +136,25 @@ class RelayCheck {
   bool get ok => problem == null;
 }
 
+/// How long [checkRelay] gives an address to answer as a relay, where nothing is in between: eight seconds; a test
+/// makes it shorter.
+@visibleForTesting
+Duration checkRelayWithin = const Duration(seconds: 8);
+
 /// Asks [url] (already tidied) whether an Uplink relay's hub is there: it connects and waits for the hub's
 /// greeting (`{"hello": <hex>}`, relay/lib/hub.dart), then closes without signing in. Nothing about this install is
 /// sent. A server that answers something else, or nothing within [timeout], is not one. It is dialled with [connect]
 /// where one is given (a test's stand-in, or another way to a hub), and with [dialHub]'s WebSocket where not.
-Future<RelayCheck> checkRelay(String url, {Duration timeout = const Duration(seconds: 8), HubDial? connect}) async {
+///
+/// [timeout], where none is given: [checkRelayWithin], or through Tor or the VPN as much longer as that way is given
+/// ([dialGiven]). A relay's onion reached cold through Tor takes 17 to 85 s, and was given up on at eight (found with
+/// the live suite, 2026-12-11; Matt: "start on … anything else you found").
+Future<RelayCheck> checkRelay(String url, {Duration? timeout, HubDial? connect}) async {
   final started = DateTime.now();
+  final within = timeout ?? dialGiven(url, checkRelayWithin);
   HubLink ws;
   try {
-    ws = await (connect ?? dialHub)(url).timeout(timeout);
+    ws = await (connect ?? dialHub)(url).timeout(within);
   } on TimeoutException {
     return const RelayCheck.failed('Nothing answered there in time.');
   } catch (e) {
@@ -179,7 +189,7 @@ Future<RelayCheck> checkRelay(String url, {Duration timeout = const Duration(sec
     onError: (_) => greeted.isCompleted ? null : greeted.complete(false),
     cancelOnError: true,
   );
-  final left = timeout - DateTime.now().difference(started);
+  final left = within - DateTime.now().difference(started);
   final bool ok;
   try {
     ok = await greeted.future.timeout(left.isNegative ? Duration.zero : left);

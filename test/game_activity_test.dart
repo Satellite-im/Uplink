@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghost_messaging/desktop/windows_programs.dart';
 import 'package:ghost_messaging/app_state.dart';
 import 'package:ghost_messaging/games/game_activity.dart';
 import 'package:ghost_messaging/games/game_sense.dart';
@@ -102,7 +103,7 @@ void main() {
         return 'C:\\Windows\\explorer.exe\r\n\r\nC:\\Program Files (x86)\\Steam\\steamapps\\common\\Hades II\\Hades2.exe\r\n';
       });
       expect(await sense.now(), 'Hades II');
-      expect(ran, 'powershell');
+      expect(ran, windowsPowerShell);
       expect(await GameSense(windows: true, runner: (_, _) async => throw const FormatException('no')).now(), isNull);
     });
   });

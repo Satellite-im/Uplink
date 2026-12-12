@@ -6,6 +6,7 @@ library;
 import 'dart:io';
 
 import '../platform_info.dart';
+import 'file_kinds.dart' show FileKind;
 
 /// Endings that run something when opened, or change how the computer is set up, rather than show something. A file
 /// with one of these is never opened from here, whoever sent it: it can be shown in its folder, or saved.
@@ -16,17 +17,19 @@ const _runs = {
   'mobileconfig', 'configprofile', 'provisionprofile', 'dmg', 'sparseimage', 'sparsebundle', 'smi', 'dc42', 'udif', 'ndif', 'cdr', 'toast', 'xip',
   'webloc', 'fileloc', 'inetloc', 'ftploc', 'afploc', 'vncloc', 'nwloc', 'networkconnect',
   // Windows: programs and what is loaded into them.
-  'exe', 'com', 'pif', 'scr', 'cpl', 'dll', 'ocx', 'drv', 'sys', 'efi', 'fon', 'msi', 'msp', 'mst', 'msu', 'msix', 'msixbundle', 'appx', 'appxbundle', 'appinstaller', 'application', 'appref-ms', 'gadget', 'vsix', 'xbap',
+  'exe', 'com', 'pif', 'scr', 'cpl', 'dll', 'ocx', 'drv', 'sys', 'efi', 'fon', 'msi', 'msp', 'mst', 'msu', 'msix', 'msixbundle', 'appx', 'appxbundle', 'appinstaller', 'application', 'appref-ms', 'appcontent-ms', 'gadget', 'vsix', 'vsto', 'xbap', 'ppkg',
   // Windows: scripts, and what its own tools act on.
   'bat', 'cmd', 'js', 'jse', 'mjs', 'cjs', 'vb', 'vbe', 'vbs', 'vbscript', 'ws', 'wsc', 'wsf', 'wsh', 'wsb', 'sct', 'shb', 'shs', 'hta', 'chm', 'hlp', 'its', 'job', 'msc', 'reg', 'inf', 'ins', 'isp', 'rdp',
   'ps1', 'ps1xml', 'ps2', 'ps2xml', 'psc1', 'psc2', 'psd1', 'psm1', 'psdm1', 'pssc', 'cdxml', 'msh', 'msh1', 'msh2', 'mshxml', 'msh1xml', 'msh2xml', 'ahk', 'au3', 'a3x',
   'diagcab', 'diagcfg', 'diagpkg', 'perfmoncfg', 'msrcincident', 'xrm-ms', 'grp', 'prf', 'theme', 'themepack', 'deskthemepack', 'cab',
   // Windows: links and searches that open something elsewhere.
-  'lnk', 'url', 'website', 'scf', 'xnk', 'library-ms', 'search-ms', 'searchconnector-ms', 'settingcontent-ms', 'desklink', 'mapimail', 'mydocs', 'zfsendtotarget', 'osdx',
+  'lnk', 'url', 'website', 'scf', 'xnk', 'library-ms', 'search-ms', 'searchconnector-ms', 'settingcontent-ms', 'desklink', 'mapimail', 'mydocs', 'zfsendtotarget', 'osdx', 'printerexport', 'webpnp',
   // Windows: what Office loads as code, or runs as a database's own.
   'xll', 'xla', 'xlam', 'wll', 'ppa', 'ppam', 'iqy', 'slk', 'ade', 'adp', 'accde', 'accdr', 'mda', 'mdb', 'mde', 'udl',
+  // Windows: shortcuts to what is inside an Access database.
+  'mad', 'maf', 'mag', 'mam', 'maq', 'mar', 'mas', 'mat', 'mau', 'mav', 'maw',
   // Office files that carry macros, which are programs.
-  'docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'sldm',
+  'docm', 'dotm', 'xlsm', 'xlsb', 'xltm', 'pptm', 'potm', 'ppsm', 'sldm',
   // Disks, which Windows and a Mac put in place as they are opened.
   'iso', 'img', 'vhd', 'vhdx',
   // Linux: programs, packages, and what starts one.
@@ -80,6 +83,59 @@ String? programEndingOf(String path, [String? name]) {
   } catch (_) {
     return null;
   }
+}
+
+/// Endings [FileKind] knows and Linux's own list (shared-mime-info) doesn't: there the contents say what they are.
+const _unknownToLinux = {'conf', 'cfg', 'ini', 'vue', 'svelte', 'kts'};
+
+/// Whether the file at [path] is a program by its first bytes, whatever its name says. Linux goes by the contents where
+/// it doesn't know the ending, so a Windows program named "notes" would be given to Wine. One whose ending is known, by
+/// which the system goes, is asked only for what no file of words or pictures begins with ([startsAsProgram]).
+bool programInside(String path) {
+  try {
+    final real = File(path).resolveSymbolicLinksSync();
+    final name = real.split(RegExp(r'[/\\]')).last;
+    final known = FileKind.of(name) != FileKind.other && !_unknownToLinux.contains(FileKind.endingOf(name));
+    final file = File(real).openSync();
+    try {
+      return startsAsProgram(file.readSync(4096), known: known);
+    } finally {
+      file.closeSync();
+    }
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Whether a file beginning with [head] is a program, a script, a package to install, or a link that starts one. [known]:
+/// its ending says it is something else, so words alone (a list that begins "MZ,", a page about `#!`) don't make it one.
+bool startsAsProgram(List<int> head, {bool known = false}) {
+  bool at(int from, List<int> these) {
+    if (head.length < from + these.length) return false;
+    for (var i = 0; i < these.length; i++) {
+      if (head[from + i] != these[i]) return false;
+    }
+    return true;
+  }
+
+  // Windows' (and DOS's): "MZ", which is all Linux looks at; where the ending is known, with a header after it, which
+  // has what words never do (a system that looks at the contents whatever the ending would still run it).
+  if (at(0, 'MZ'.codeUnits) && (!known || head.take(64).any((c) => c < 32 && c != 9 && c != 10 && c != 13))) return true;
+  // Linux's (an AppImage too).
+  if (at(0, const [0x7f, 0x45, 0x4c, 0x46])) return true;
+  // A Mac's, for one processor or several; the last is Java's class too.
+  for (final mach in const [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe], [0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe]]) {
+    if (at(0, mach)) return true;
+  }
+  // Windows' shortcut; Debian's and Red Hat's packages.
+  if (at(0, const [0x4c, 0, 0, 0, 0x01, 0x14, 0x02, 0]) || at(0, '!<arch>\ndebian'.codeUnits) || at(0, const [0xed, 0xab, 0xee, 0xdb])) return true;
+  if (known) return false;
+  // A script's first line, with or without a mark of its encoding before it.
+  if (at(0, '#!'.codeUnits) || at(0, const [0xef, 0xbb, 0xbf, 0x23, 0x21])) return true;
+  // Java's archive: a zip whose first file is its own.
+  if (at(0, const [0x50, 0x4b, 0x03, 0x04]) && at(30, 'META-INF/'.codeUnits)) return true;
+  // Linux's shortcut, and Flatpak's, which may have lines before them.
+  return RegExp(r'^\s*\[(Desktop Entry|Flatpak Ref|Flatpak Repo)\]', multiLine: true).hasMatch(String.fromCharCodes(head));
 }
 
 /// The ending a file sent as [name] is kept under here (".pdf"), or none where it isn't one to ten plain letters and

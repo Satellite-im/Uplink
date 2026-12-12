@@ -11,6 +11,7 @@ import 'package:ghost_messaging/desktop/remote.dart';
 import 'package:ghost_messaging/files/file_kinds.dart';
 import 'package:ghost_messaging/files/files_model.dart';
 import 'package:ghost_messaging/files/files_store.dart';
+import 'package:ghost_messaging/files/media_inside.dart' show NotPlayable;
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/ui/files_space/file_preview.dart';
@@ -270,6 +271,15 @@ void main() {
     expect(find.bySemanticsLabel('Open with another app'), findsOneWidget);
     expect(find.bySemanticsLabel('Play'), findsNothing, reason: 'no dock for what does not play');
     expect(find.bySemanticsLabel('Back'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('one that leads to other files or addresses says so, and no other app is offered it', (tester) async {
+    engine = FakeVideoEngine(fails: true, why: NotPlayable.leads);
+    await open(tester, const VideoScreen(path: '/tmp/clip.mp4', title: 'Maya Chen', desk: true));
+    expect(find.text('This video can\'t be played here.'), findsOneWidget);
+    expect(find.textContaining('leads to other files or addresses'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open with another app'), findsNothing);
     await close(tester);
   });
 

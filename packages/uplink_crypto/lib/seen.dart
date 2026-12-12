@@ -65,15 +65,27 @@ class SeenEnvelopes {
 
   bool get loaded => _loaded;
 
-  /// Reads what is kept. Envelopes taken before this are held in memory and written with the rest after.
-  Future<void> load() async {
+  Future<void>? _loading;
+
+  /// Reads what is kept. Envelopes taken before this are held in memory and written with the rest after. Asked for
+  /// again while it reads, it is the same reading: whoever must not go on before the list is there waits for it
+  /// ([loaded]).
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
     if (_loaded) return;
     final today = _now().millisecondsSinceEpoch ~/ _day;
     try {
       final days = jsonDecode(await _store.read(name) ?? '[]') as List;
       for (final d in days.whereType<int>()) {
-        if (today - d > _keptDays || d > today + 1) {
-          // Past, or of a day that can't be: its file is emptied, and the list of days written again without it.
+        // A day ahead of today is kept, however far: a start with the clock set back (a wrong date typed in, a dead
+        // clock battery's 1970) must not empty the days since, whose envelopes could then be handed over again once
+        // the clock was right (second audit, 2026-12-12, N2). Such a day is dropped as any is, forty days after its
+        // own date: one written while the clock was far ahead stays until then, a few bytes that do no harm. A clock
+        // set far ahead can't be told from an app not opened for as long, and still drops what is
+        // then past.
+        if (today - d > _keptDays) {
+          // Past: its file is emptied, and the list of days written again without it.
           await _store.write('${name}_$d', '');
           _stale = true;
           continue;
@@ -99,8 +111,8 @@ class SeenEnvelopes {
   /// ago (a copy of an old message for a new device, something written while offline and sent at last).
   Seen take(String name, int at, {bool aged = true}) {
     final now = _now().millisecondsSinceEpoch;
-    if (aged && now - at > oldest.inMilliseconds) return Seen.tooOld;
-    if (aged && at - now > ahead.inMilliseconds) return Seen.tooNew;
+    final off = aged ? dated(at) : null;
+    if (off != null) return off;
     final tag = _tag(name);
     for (final d in _days.values) {
       if (d.contains(tag)) return Seen.before;
@@ -110,6 +122,28 @@ class SeenEnvelopes {
     _changed.add(today);
     _saveSoon();
     return Seen.fresh;
+  }
+
+  /// Whether an envelope made at [at] (ms, its sender's clock) is dated outside what is taken of one sealed the old
+  /// way: [Seen.tooOld] or [Seen.tooNew], null where its date is one that is taken. For asking before anything is
+  /// answered, so that what will be dropped for its date is not first said to have arrived (second audit, N1).
+  Seen? dated(int at) {
+    final now = _now().millisecondsSinceEpoch;
+    if (now - at > oldest.inMilliseconds) return Seen.tooOld;
+    if (at - now > ahead.inMilliseconds) return Seen.tooNew;
+    return null;
+  }
+
+  /// Remembers [name] from now, whatever its date and whether or not it was known: for what this device itself sealed
+  /// in a way that reads the same in both directions, so that the same envelope handed back under the other's name is
+  /// known for its own ([had]; second audit, M1).
+  void note(String name) {
+    final tag = _tag(name);
+    if (_days.values.any((d) => d.contains(tag))) return;
+    final today = _now().millisecondsSinceEpoch ~/ _day;
+    (_days[today] ??= {}).add(tag);
+    _changed.add(today);
+    _saveSoon();
   }
 
   /// Whether the envelope named [name] was taken before, without taking it.

@@ -2,6 +2,7 @@
 // (lib/inbox/helper_store.dart). tool/release-helpers.mjs writes it once a helper is published and served; the
 // release scripts read it to leave a pinned helper out of the app (tool/release-mac.mjs).
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -79,4 +80,41 @@ export function macFetches(pins, name, version) {
 /** [name] is pinned for the Mac, but for other source than [version]: it is carried, and wants publishing again. */
 export function macStale(pins, name, version) {
   return macPins(pins, name).every(Boolean) && !macFetches(pins, name, version);
+}
+
+/**
+ * The helpers pinned for [platform] for other source than the checkout at [root] has, or where that cannot be told: the
+ * same check as the Mac's ([macFetches]), for a computer whose app carries none. A Linux release is refused over one,
+ * as it has nothing beside it to run in its place.
+ */
+export function staleFor(pins, platform, root, version = (name) => sourceVersion(root, name)) {
+  return Object.keys(pins)
+    .filter((key) => key.startsWith(`${platform}/`))
+    .map((key) => key.slice(platform.length + 1))
+    .filter((name) => pins[`${platform}/${name}`].version !== version(name));
+}
+
+/** Beside helpers built elsewhere, what each was built from: `{ "<file>": { "version", "sha256" } }`, written by the build. */
+export const BUILT_FROM = 'built-from.json';
+
+/**
+ * Why the [file] in [folder], built elsewhere, is not the helper this checkout's source ([version]) makes, or null
+ * where the build that made it says it is. The build's word is for that one file, by its SHA-256, so a paper from one
+ * build beside another's files says nothing for them.
+ */
+export function notBuiltFrom(folder, file, version) {
+  const paper = join(folder, BUILT_FROM);
+  if (!existsSync(paper)) return `${folder} has no ${BUILT_FROM}: the build that made ${file} does not say what from. Build it again with the workflow as it is now`;
+  let said;
+  try {
+    // PowerShell may put a byte-order mark first.
+    said = JSON.parse(readFileSync(paper, 'utf8').replace(/^\uFEFF/, ''))[file];
+  } catch {
+    return `${paper} cannot be read`;
+  }
+  if (!said?.version || !said?.sha256) return `${BUILT_FROM} says nothing of ${file}`;
+  const is = createHash('sha256').update(readFileSync(join(folder, file))).digest('hex');
+  if (said.sha256.toLowerCase() !== is) return `${file} is not the file ${BUILT_FROM} tells of`;
+  if (said.version !== version) return `${file} was built from ${said.version}, and the source here is ${version}`;
+  return null;
 }

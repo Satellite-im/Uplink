@@ -97,6 +97,9 @@ class CircleSpaceView {
   /// 3 most recently interacted with threads in the sidebar on circles spaces"). The rest stay in the space's chat.
   List<SpaceThreadEntry> get listedThreads => (threads.toList()..sort((a, b) => b.lastAt.compareTo(a.lastAt))).take(circleThreadsListed).toList();
 
+  /// All of it that comes of what is written in it and of its being read.
+  List<Object?> get said => [unread, mentions, lastMessage, lastAt, for (final th in threads) ...[th.root, th.count, th.lastAt]];
+
   /// Its kind's mark (headphones, a speech bubble, a folder).
   LucideIcon get icon => spaceKindIcon(kind);
 }
@@ -142,6 +145,7 @@ class CircleView {
     this.wide = false,
     this.canEdit = false,
     this.online = 0,
+    this.drawnFor,
     this.onSpaceMenu,
     this.onThread,
     this.onPlaceSpace,
@@ -166,6 +170,11 @@ class CircleView {
 
   /// How many are in the circle's room now, this device among them.
   final int online;
+
+  /// What all of this was made for, the same for two views that differ only in what was said in the spaces
+  /// ([CircleSpaceView.said]): the list then draws again only the rows of those. Null where nothing says so, and every
+  /// row is drawn again.
+  final Object? drawnFor;
 
   /// A space pressed: opened in the pane beside, or over the page on a phone.
   final void Function(CircleSpaceView space) onOpen;

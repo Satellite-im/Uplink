@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../desktop/platform.dart' show MacPlatform;
+import '../desktop/windows_programs.dart';
 import 'browser_files.dart';
 import '../sms.dart';
 import '../l10n/words.dart';
@@ -155,10 +156,11 @@ class FilePlatform {
   static bool runsCode(String name) => programEnding(name) != null;
 
   /// Opens the file at [path] in whichever app reads its kind, and says whether it was handed over: never one that runs
-  /// something, by the name it is shown under or by its real one ([programEndingOf]), nor anything that is no file of
+  /// something, by the name it is shown under, by its real one ([programEndingOf]) or by
+  /// its first bytes ([programInside]), nor anything that is no file of
   /// this device's (a folder, an address).
   static Future<bool> open(String path, String name) async {
-    if (!canOpen || programEndingOf(path, name) != null) return false;
+    if (!canOpen || programEndingOf(path, name) != null || programInside(path)) return false;
     if (_phone) {
       await Sms.instance.openFile(path, name: name);
       return true;
@@ -173,7 +175,19 @@ class FilePlatform {
   @visibleForTesting
   static (String, List<String>) opening(String path, {bool windows = false, bool linux = false}) => 
       // Windows' explorer takes a / for one of its own switches: a path with one opened the Documents folder instead.
-      windows ? ('explorer', [path.replaceAll('/', r'\')]) : (linux ? 'xdg-open' : 'open', [path]);
+      windows ? _explorer(path.replaceAll('/', r'\')) : (linux ? 'xdg-open' : 'open', [path]);
+
+  /// Windows' explorer, given [path]: to open it, or to show it in its folder.
+  ///
+  /// It reads its command line itself and takes a comma for the end of a path, unless the path is in quotes, and Dart
+  /// puts quotes only where there is a space. So a path with a comma and no space is given by PowerShell, which passes
+  /// on what it is told as it is. No path on Windows has a `"` in it; a `'`, and the curly ones PowerShell reads as one,
+  /// are doubled.
+  static (String, List<String>) _explorer(String path, {bool select = false}) {
+    if (!path.contains(',') || path.contains(' ')) return (windowsProgram('explorer.exe'), [if (select) '/select,', path]);
+    final said = path.replaceAllMapped(RegExp("['\u2018\u2019\u201a\u201b]"), (m) => '${m[0]}${m[0]}');
+    return (windowsPowerShell, ['-NoProfile', '-NonInteractive', '-Command', "Start-Process '${windowsProgram('explorer.exe')}' -ArgumentList '${select ? '/select,' : ''}\"$said\"'"]);
+  }
 
   /// Starts a program of the system's and waits for it. Replaced in a test.
   @visibleForTesting
@@ -208,7 +222,7 @@ class FilePlatform {
   /// manager is asked to select it, as browsers ask; one that can't is given the folder alone.
   @visibleForTesting
   static List<(String, List<String>)> revealing(String path, {bool windows = false, bool linux = false}) {
-    if (windows) return [('explorer', ['/select,', path.replaceAll('/', r'\')])];
+    if (windows) return [_explorer(path.replaceAll('/', r'\'), select: true)];
     if (!linux) return [('open', ['-R', path])];
     // A comma would end the one address in dbus-send's list of them.
     final address = Uri.file(path, windows: false).toString().replaceAll(',', '%2C');

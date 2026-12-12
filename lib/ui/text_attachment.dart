@@ -20,6 +20,7 @@ import '../files/received_file.dart';
 import '../kit/settings_type.dart';
 import '../sms.dart';
 import 'common.dart';
+import 'received_file_ui.dart';
 
 /// What a file of [type] is called where it has no name, and the ending its file goes by.
 ({String label, String ending}) textFileKind(String type) => switch (type.toLowerCase().split(';').first.trim()) {
@@ -98,7 +99,7 @@ class _TextAttachmentPillState extends State<TextAttachmentPill> {
     final name = textFileName(_a);
     final opens = FilePlatform.canOpen && !FilePlatform.runsCode(name);
     showChoices(context, title: name, choices: [
-      if (opens) Choice('Open', Lucide.externalLink, () => _with((path, name) => FilePlatform.open(path, name)), hint: 'In the app that reads it'),
+      if (opens) Choice('Open', Lucide.externalLink, () => _with((path, name) => openReceivedFile(context, path, name)), hint: 'In the app that reads it'),
       if (FilePlatform.canSave)
         Choice('Save', Lucide.download, () => _with((path, name) async {
               final said = await FilePlatform.save(path, name, _a.type);

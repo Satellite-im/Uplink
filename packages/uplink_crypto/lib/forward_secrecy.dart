@@ -394,7 +394,10 @@ class ForwardSecrecy {
     if (had != null && had.made == b.made && had.prekey == b.prekey) {
       // The same prekey said again: what is said beside it may have changed (which ML-KEM keys it holds, its choice). Its
       // ML-KEM key is kept when a later word leaves it out, as it is offered only until it is held.
-      final merged = had.withPq(kem: b.kem ?? had.kem, holds: b.holds, wants: b.wants, reads: b.reads);
+      // What it reads never goes down for the same prekey: a build doesn't unlearn a layout while it keeps a prekey, so
+      // a lower number is an earlier offer of it sent again by whoever carried it, which would turn the directed seal
+      // and the bound scheme off until that device spoke next (second audit, 2026-12-12, N3).
+      final merged = had.withPq(kem: b.kem ?? had.kem, holds: b.holds, wants: b.wants, reads: b.reads > had.reads ? b.reads : had.reads);
       if (!merged.samePq(had)) {
         devices[b.device] = merged;
         unawaited(_savePeers());

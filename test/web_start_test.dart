@@ -493,6 +493,9 @@ void main() {
       const lounge = VoiceChannel(seed: 'aa', name: 'Lounge');
       await expectLater(Voice.instance.join(lounge), throwsA(isA<StateError>().having((e) => e.message, 'what it says', 'The relay server isn\'t connected.')));
       for (final c in KeyCommand.values) {
+        // The call's mini window is only a Mac's and a PC's app's (lib/desktop/mini_window.dart): what this machine
+        // is decides it, a Mac here and Linux in CI (tool/ci/messaging-tests.yml), as in the test below.
+        if (c == KeyCommand.miniWindow) continue;
         expect(Keys.offered(c), c != KeyCommand.plugins, reason: c.name);
       }
       final model = SettingsModel(AppState());

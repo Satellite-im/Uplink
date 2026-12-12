@@ -131,11 +131,16 @@ You need [Flutter](https://docs.flutter.dev/get-started/install) (stable, with D
 ```sh
 flutter pub get
 flutter test                                                  # the app's tests
+dart run tool/test_status.dart unit                           # their results, for Settings › E2E & Unit Tests (developer mode)
 flutter build apk --release --target-platform android-arm64   # the phone app
 flutter build macos                                           # the Mac app; or `flutter build windows`, `flutter build linux`
 node tool/build-web.mjs                                       # the app in a browser, into build/web
 (cd relay && dart test && dart run bin/relay.dart)            # the relay, at ws://127.0.0.1:8787
 ```
+
+CI keeps those results current: [`tool/ci/messaging-tests.yml`](tool/ci/messaging-tests.yml), copied to glyph's
+`.github/workflows/` with a release, runs the unit tests on each push and the live suite then and daily at 07:41 UTC,
+and commits the results to glyph's `test-status` branch, which the page reads in developer mode.
 
 A few parts have build scripts of their own in [`tool/`](tool): the direct-link core (Rust, `build-p2p.sh`), the
 helpers for other chat networks (Go, `build-*sidecar.sh`) and Telegram's library (`build-tdlib.sh`). The app builds

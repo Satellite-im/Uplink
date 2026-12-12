@@ -655,11 +655,19 @@ class Me extends ChangeNotifier {
     if (app == null || _hub == null) return null;
     var hex = app.choice('kept_key', '');
     if (hex.length != 64) {
+      // Out of an account, and still under its name ([keptNotFor]): the lists kept at that name are the account's, and a
+      // new key would put one its other devices can't open in their place.
+      final me = Net.instance.id ?? _hub?.signer.id;
+      if (me != null && app.choice(keptNotFor, '') == me) return null;
       hex = NetCrypto.hex(NetCrypto.randomBytes(32));
       app.set('kept_key', hex);
     }
     return NetCrypto.derive(NetCrypto.unhex(hex), 'kept lists');
   }
+
+  /// Whose name this install spoke under as it left an account (Account._forgetHere): what the relay keeps at that name
+  /// is the account's, and nothing is kept there from here until an account is signed in to, or the name is another.
+  static const keptNotFor = 'kept_not_for';
 
   /// Keeps [what] on the relay for this install, sealed.
   Future<void> keep(Map<String, Object?> what) async {
@@ -681,6 +689,9 @@ class Me extends ChangeNotifier {
 
   Uint8List? _curlKeyCache;
 
+  /// Counted up each time the key is forgotten: a read of the words that began before makes no key ([_curlKey]).
+  int _curlKeyReads = 0;
+
   /// The key the synced cURL entries are sealed with (lib/inbox/curl_sync.dart): HKDF of the account's BIP-39 seed,
   /// so every device of the account — and the Chrome extension (messaging/extension) — arrive at the same key, and
   /// the relay at none. Keyed on the seed rather than kept_key because the seed is the same on every account device
@@ -689,10 +700,13 @@ class Me extends ChangeNotifier {
   Future<Uint8List?> _curlKey() async {
     if (_hub == null) return null;
     if (_curlKeyCache != null) return _curlKeyCache;
+    final reads = _curlKeyReads;
     final typed = await Sms.instance.secretRead('account_words');
     if (typed == null || typed.trim().isEmpty) return null;
     final words = AccountCrypto.tidyWords(typed);
     if (!AccountCrypto.validWords(words)) return null;
+    // Forgotten while the words were being read ([forgetCurlKey]): they are of before, and nothing is made of them.
+    if (reads != _curlKeyReads) return null;
     return _curlKeyCache = curlKeyOf(words);
   }
 
@@ -734,7 +748,10 @@ class Me extends ChangeNotifier {
   static const mineSecret = 'account_mine';
 
   /// Forgets the cached cURL key (on sign-out, when the account's words change).
-  void forgetCurlKey() => _curlKeyCache = null;
+  void forgetCurlKey() {
+    _curlKeyReads++;
+    _curlKeyCache = null;
+  }
 
   // --- which copy of the account's blob is the newest (the extension's audit, 2026-12-11, finding L4) -------------
   //
@@ -758,8 +775,26 @@ class Me extends ChangeNotifier {
 
   int _curlSeen(List<int> key) => int.tryParse(_app?.choice(curlSeenName(key), '') ?? '') ?? 0;
 
+  /// Where this device keeps the relay it last saw a numbered copy at, for the same account: "nothing is kept" is
+  /// refused only there ([curlKept]). The blob is a relay's own, so on a relay moved to (Settings › Routes › Relay
+  /// server) nothing is kept yet, and that is true.
+  static String curlSeenAtName(List<int> key) => '${curlSeenName(key)}_at';
+
   void _curlSaw(List<int> key, int n) {
     if (n > _curlSeen(key)) _app?.set(curlSeenName(key), '$n');
+    final at = _hub?.url ?? '';
+    if (at.isNotEmpty && _app?.choice(curlSeenAtName(key), '') != at) _app?.set(curlSeenAtName(key), at);
+  }
+
+  /// The relay in use answers that nothing is kept for the account, where this device has seen a numbered copy: no
+  /// writer writes ([curlKept]), so nothing of this device's syncs. Said in Settings › Plugins (plugin_sync_row.dart),
+  /// since the writers themselves fail quietly. False again once a copy is read there.
+  final curlLost = ValueNotifier<bool>(false);
+
+  /// Whether the relay in use is the one this device has seen a numbered copy at.
+  bool _curlSeenHere(List<int> key) {
+    final at = _hub?.url ?? '';
+    return at.isNotEmpty && _curlSeen(key) > 0 && _app?.choice(curlSeenAtName(key), '') == at;
   }
 
   /// The counter [whole] carries: a whole number above nothing; null where it carries none (or something else there).
@@ -790,6 +825,10 @@ class Me extends ChangeNotifier {
   /// A copy older than one this device has seen (its `n` lower), or after [curlCounterNeededFrom] one with no `n` at
   /// all where this device has seen one, is one that can't be opened: nothing is taken from it.
   ///
+  /// "Nothing is kept", from the relay this device has seen a numbered copy at, is not believed either (the
+  /// extension's second audit, 2026-12-12, N7): taken for none, the next writer would replace the plugin list and the
+  /// profile's words with nothing.
+  ///
   /// [strict] throws (a MeError) where a blob is kept but can't be opened, rather than answering null: a reader that
   /// writes the blob back (plugin sync, which keeps its list beside the cURL entries) must not take an unreadable blob
   /// for an empty one and write over what it couldn't read.
@@ -805,7 +844,12 @@ class Me extends ChangeNotifier {
     final reading = _curlReading ??= _ask({'dir': 'curl-kept'}, 'curl-kept').whenComplete(() => _curlReading = null);
     final m = await reading;
     final blob = m['blob'];
-    if (blob is! String || blob.isEmpty) return null;
+    if (blob is! String || blob.isEmpty) {
+      curlLost.value = _curlSeenHere(key);
+      if (strict && _curlSeenHere(key)) throw MeError('The relay says nothing is kept for the account, where this device has seen a copy.');
+      return null;
+    }
+    curlLost.value = false;
     Map<String, Object?>? opened;
     try {
       final clear = NetCrypto.open(key, base64Decode(blob));

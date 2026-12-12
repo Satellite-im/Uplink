@@ -39,6 +39,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../app_state.dart';
 import '../net.dart' show Net;
+import 'give_up.dart';
 import 'hop_bridge.dart';
 import 'socks.dart';
 import 'tor_core.dart';
@@ -294,20 +295,35 @@ class Tunnel extends ChangeNotifier {
   }
 
   /// How long a connection to [host] may take to be made, the WebSocket to a hub among them (lib/net/hub_link_io.dart):
-  /// [dialDirect], ten seconds, any way but Tor. Through Tor (it is chosen and carries [host], or [host] is an onion
-  /// address), as long as Tor itself is given ([socksWithin]) and [dialDirect] again for TLS and the WebSocket's own
-  /// handshake after: a relay's onion address reached cold (its descriptor fetched, a rendezvous made) often takes more
-  /// than ten seconds. Cut at ten, the box's onion was reached on the first dial in three runs of seven (2026-12-11,
-  /// test/live/network_tor_live_test.dart); each dial cut short came to "The relay server could not be reached" and a
-  /// wait of 3, 6, 12 s before the next, 16 to 54 s in all.
-  Duration dialWithin(String host) {
+  /// [direct] (where not given, [dialDirect], ten seconds) any way but Tor or the VPN. Through Tor (it is chosen and
+  /// carries [host], or [host] is an onion address), as long as Tor itself is given ([socksWithin]) and [direct] again
+  /// for TLS and the WebSocket's own handshake after: a relay's onion address reached cold (its descriptor fetched, a
+  /// rendezvous made) often takes more than ten seconds. Cut at ten, the box's onion was reached on the first dial in
+  /// three runs of seven (2026-12-11, test/live/network_tor_live_test.dart); each dial cut short came to "The relay
+  /// server could not be reached" and a wait of 3, 6, 12 s before the next, 16 to 54 s in all.
+  ///
+  /// Through the VPN (it is up and Tor or a hop doesn't carry [host]: [connect]), as long as its proxy is given
+  /// ([vpnWithin]) and [direct] again. Cut at ten, as it was until 2026-12-11 (found with the live suite; Matt: "start
+  /// on … anything else you found"), a connection the proxy was still making was given up on with twenty of its thirty
+  /// seconds left.
+  ///
+  /// [direct] is a caller's own time for a way with nothing in between, kept as it is there: asking another relay a
+  /// username (lib/net/relay_ask.dart) or whether an Uplink relay answers at an address (lib/net/relay_choice.dart).
+  Duration dialWithin(String host, {Duration? direct}) {
+    final d = direct ?? dialDirect;
     final h = host.toLowerCase();
-    return h.endsWith('.onion') || (_way == TunnelWay.tor && carries(h)) ? socksWithin + dialDirect : dialDirect;
+    if (h.endsWith('.onion') || (_way == TunnelWay.tor && carries(h))) return socksWithin + d;
+    if (_vpnPort != null && !carries(h) && !isLocal(h)) return vpnWithin + d;
+    return d;
   }
 
-  /// How long a dial is given any way but through Tor ([dialWithin]); a test makes it shorter.
+  /// How long a dial is given any way but through Tor or the VPN ([dialWithin]); a test makes it shorter.
   @visibleForTesting
   static Duration dialDirect = const Duration(seconds: 10);
+
+  /// How long the VPN's proxy is given to make a connection ([connect]): its node is one more hop, and makes the
+  /// connection itself, so it is given longer than a direct dial, though not Tor's two minutes.
+  static const vpnWithin = Duration(seconds: 30);
 
   /// The port [uri] is dialled on: its own, or the scheme's. dart:io's WebSocket hands the connection factory a
   /// `wss://host/hub` as `https://host:0/hub` (a ws or wss address has no default port in Dart's Uri, and the 0 is
@@ -321,7 +337,8 @@ class Tunnel extends ChangeNotifier {
 
   /// A connection to [uri] for HttpClient ([TunnelHttpOverrides]): through the tunnel where it carries the host,
   /// TLS spoken to the host itself inside for https; else through the VPN while it is up (unless [vpn] is false: the
-  /// VPN's own asks); else as dart:io would make it. Nothing carried goes any other way.
+  /// VPN's own asks); else as dart:io would make it. Nothing carried goes any other way. Whichever way, one given up on
+  /// is closed ([givingUpCloses]).
   Future<ConnectionTask<Socket>> connect(Uri uri, {SecurityContext? context, bool vpn = true}) async {
     final secure = uri.scheme == 'https' || uri.scheme == 'wss';
     final host = uri.host, port = portOf(uri);
@@ -329,9 +346,9 @@ class Tunnel extends ChangeNotifier {
     if (!carries(host)) {
       final through = _vpnPort;
       if (vpn && through != null && !isLocal(host)) {
-        return ConnectionTask.fromSocket(socksConnect(through, host, port, secure: secure, isolation: _vpnUser, context: context, timeout: const Duration(seconds: 30)), () {});
+        return givingUpCloses(() async => ConnectionTask.fromSocket(socksConnect(through, host, port, secure: secure, isolation: _vpnUser, context: context, timeout: vpnWithin), () {}));
       }
-      return secure ? SecureSocket.startConnect(host, port, context: context) : Socket.startConnect(host, port);
+      return givingUpCloses(() => secure ? SecureSocket.startConnect(host, port, context: context) : Socket.startConnect(host, port));
     }
     final proxy = _port;
     if (proxy == null) {
@@ -339,8 +356,8 @@ class Tunnel extends ChangeNotifier {
     }
     if (_way == TunnelWay.hop && !secure) throw const SocketException('a hop carries only TLS to a relay');
     final onion = _way == TunnelWay.tor ? _onions[host.toLowerCase()] : null;
-    final socket = socksConnect(proxy, onion ?? host, port, secure: secure, tlsHost: host, isolation: _way == TunnelWay.tor ? host.toLowerCase() : null, context: context);
-    return ConnectionTask.fromSocket(socket, () {});
+    final isolation = _way == TunnelWay.tor ? host.toLowerCase() : null;
+    return givingUpCloses(() async => ConnectionTask.fromSocket(socksConnect(proxy, onion ?? host, port, secure: secure, tlsHost: host, isolation: isolation, context: context), () {}));
   }
 
   /// The onion address a relay's hello gave for [host] (relay/lib/hub.dart, `GHOST_ONION`): kept, and gone to through

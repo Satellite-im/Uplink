@@ -35,9 +35,16 @@ class GmWeb extends ChangeNotifier {
   Directory? _dir;
   String? _binary;
 
+  /// [_binary] was fetched (lib/inbox/helper_store.dart), so it is checked against its pin before every start; one
+  /// beside the app came with it.
+  bool _fetched = false;
+
   /// The start after a stop, and how many stops there have been since it last said it was ready.
   Timer? _restart;
   var _restarts = 0;
+
+  /// Counts the stops for good ([stop]), so a start overtaken by one runs nothing.
+  var _run = 0;
 
   /// The sidecar is on this computer (built with the app), or this build can fetch it for this computer
   /// (lib/inbox/helper_store.dart); without it there is nothing to pair.
@@ -90,27 +97,39 @@ class GmWeb extends ChangeNotifier {
     _dir = Directory('${dir.path}${PlatformInfo.pathSeparator}gmessages');
     // Not beside the app: fetched, but only for a computer that paired before (its session is here). Anyone else's is
     // fetched when they start pairing ([_ready]), so nothing is downloaded for someone who never does.
-    if (_binary == null && await _dir!.exists() && !await _dir!.list().isEmpty) _binary = await HelperStore.instance.locate('gm', beside: const []);
-    if (_binary == null) return;
+    if (_binary == null && await _dir!.exists() && !await _dir!.list().isEmpty) _fetched = true;
+    if (_binary == null && !_fetched) return;
     await _spawn();
   }
 
   /// The sidecar running, fetched first where this computer has none yet: asked for as pairing starts.
   Future<void> _ready() async {
     if (standIn != null || _process != null) return;
-    _binary ??= await HelperStore.instance.locate('gm', beside: const []);
-    if (_binary == null) {
-      problem = HelperStore.instance.error('gm') ?? problem;
-      notifyListeners();
-      return;
-    }
+    if (_binary == null) _fetched = true;
     await _spawn();
   }
 
   /// Runs the sidecar and listens to what it writes, a line at a time. Where it cannot be run, [problem] says so.
-  Future<void> _spawn() async {
-    final binary = _binary, dir = _dir;
-    if (binary == null || dir == null) return;
+  Future<void> _spawn() => _spawning ??= _spawnOne().whenComplete(() => _spawning = null);
+
+  /// A start under way: pairing asked for while the sidecar is being started again waits for that one.
+  Future<void>? _spawning;
+
+  Future<void> _spawnOne() async {
+    final dir = _dir;
+    if (dir == null || _process != null) return;
+    final run = _run;
+    // Looked for again at each start, the one after a stop as well: a file changed meanwhile is not run.
+    if (_fetched) _binary = await HelperStore.instance.locate('gm', beside: const []);
+    final binary = _binary;
+    if (binary == null) {
+      problem = HelperStore.instance.error('gm') ?? problem;
+      notifyListeners();
+      // It ran before: tried again, as after a stop.
+      if (_restarts > 0 && run == _run) _later();
+      return;
+    }
+    if (run != _run) return;
     try {
       final p = await HelperSeal.start(binary, dir.path, key: await HelperSeal.keyFor('gmessages', dir.path));
       _process = p;
@@ -133,7 +152,11 @@ class GmWeb extends ChangeNotifier {
     }
     _waiting.clear();
     notifyListeners();
-    // Started again, more slowly each time it stops: a minute apart at most.
+    _later();
+  }
+
+  /// Started again, more slowly each time it stops: a minute apart at most.
+  void _later() {
     _restart?.cancel();
     final wait = Duration(seconds: (1 << _restarts.clamp(0, 6)).clamp(1, 60));
     _restarts++;
@@ -142,6 +165,7 @@ class GmWeb extends ChangeNotifier {
 
   /// Stops the sidecar for good: its input is closed, and it is killed where it has not gone in three seconds.
   Future<void> stop() async {
+    _run++;
     _restart?.cancel();
     final p = _process;
     _process = null;

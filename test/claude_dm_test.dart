@@ -1013,7 +1013,8 @@ void main() {
       ('str_replace_based_edit_tool', {'command': 'str_replace', 'path': 'lib/a.dart', 'old_str': 'two', 'new_str': 'deux'}),
       ('str_replace_based_edit_tool', {'command': 'view', 'path': '/etc/hosts'}),
     ]);
-    await _settle();
+    // Real files, written as fast as the machine does: until it asks again with what came of them.
+    await _until(() => api.asked.length == 2);
     expect(await File('${root.path}/lib/a.dart').readAsString(), 'one\ndeux\n');
     final results = (api.lastMessages.last['content'] as List).cast<Map>();
     expect(results.map((r) => r['is_error'] == true), [false, false, true], reason: 'all three answered in one turn');

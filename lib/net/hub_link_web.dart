@@ -20,6 +20,10 @@ Future<HubLink> dialHub(String url) async {
   return link;
 }
 
+/// [dialGiven] in a browser: [direct] as it is. A page's connections go as the browser makes them, never through
+/// Tor or the VPN.
+Duration dialGiven(String url, Duration direct) => direct;
+
 /// [dialProblem] in a browser: the error's own words. A browser tells a page next to nothing of why a WebSocket
 /// didn't open.
 String dialProblem(Object error) => '$error';

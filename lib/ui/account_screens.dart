@@ -1398,12 +1398,18 @@ class _DevicesScreenState extends State<DevicesScreen> {
               hint: Text(DevicesScreen.hintOf(d)),
               onPress: d.here
                   ? null
-                  : () => showChoices(context, title: 'Remove ${d.name.isEmpty ? 'this device' : d.name} from your account?', choices: [
+                  // Said as it is removed too: the account's keys don't change when a device goes (the audit of
+                  // 2026-12-12; Matt agreed to the sentence), so one that was lost, stolen or isn't trusted needs more.
+                  : () => showChoices(context, title: 'Remove {name} from your account? If it was lost or stolen, or you don\'t trust it, removing it is not enough: also start over with new keys.'.tf({'name': d.name.isEmpty ? 'this device'.t : d.name}), choices: [
                         Choice('Remove', Lucide.trash2, () => _load(() => Account.instance.removeDevice(d.id, keys: keys)), danger: true),
                       ]),
             ),
         ],
       ),
+      // Removing a device takes it off the list and has it forget the account; it gives the account no new keys. Whoever
+      // holds a lost or stolen device may have copied them, and only starting over changes them (lib/account/recovery.dart).
+      _gap(context),
+      const SettingsCallout(key: ValueKey('devices-lost'), child: Tr('Lost or stolen, or a device you don\'t trust? Removing it is not enough: whoever has it may have copied your keys. Also start over with new keys, under Settings › Security.')),
       // The last time this device handed its conversations to another of the account (GMFB-53; Friends.historyKind):
       // said here, so a handover the person didn't make is seen, and the device it went to can be removed above.
       if (Account.instance.store.choice('history_note', '').isNotEmpty) ...[

@@ -1,0 +1,182 @@
+# The tests of every repository Uplink is built from, each in a job of its own, side by side, at the commit Uplink pins
+# (Matt, 2026-12-11: "add CI tags for each pass on the main Uplink repo for each of the repos it uses as submodules or
+# dependencies"). What came of each is the Tests column of the table in Uplink's README.md (tool/ci/badges.mjs).
+#
+# WHERE THIS RUNS. In InfamousVague/glyph, whose runners work, as Uplink's other workflows do (tool/ci/messaging-tests.yml
+# says why): it is glyph's .github/workflows/messaging-parts.yml, and this file in the app's tool/ci/ is its source. Copy
+# it there whole. Glyph holds each release in messaging/, the submodules' files at their pinned commits included.
+#
+# WHAT EACH JOB TESTS. The repository alone: its folder of messaging/ is copied out, so that nothing of the app is around
+# it. What it is run with is in tool/ci/parts.mjs. A few can't stand by themselves, and get what `beside` names, from the
+# other repositories at their pinned commits and never from the app:
+#   uplink-notes     glacier and uplink_icons, which its pubspec.yaml names by path
+#   uplink-p2p       uplink-crypto, for the ML-KEM vectors one of its tests reads two folders up
+#   uplink-plugins   uplink-plugin-kit, which reads a plugin as the app does
+#   uplink-docs      uplink-sdk, which the examples on its pages are written for
+#   uplink-sdk       uplink-relay, which its live tests run on this machine: never one of Uplink's relays
+# uplink-sdk is not in the app: it is tested here as its main branch is, since its own CI can't run.
+#
+# Three are tested on a Mac, where their tests were written to run:
+#   uplink-notes     holds where each letter is drawn to a fraction of a pixel, by the Mac's own text engine (89 of its
+#                    1,252 tests fail on Linux, by a word that wraps elsewhere or a fraction of a pixel)
+#   uplink-voice     reads its recordings back with ffmpeg and afconvert; Ubuntu's ffmpeg (6.1) can't read a track's name
+#   uplink-voicefx   its scripts link Apple's C++ library, and the Mac's FLAC decoder checks the music's packing
+#
+# A repository with no tests is checked as far as it can be, and says "no tests". The job of one that fails is red, and
+# the results are published all the same.
+name: Uplink's parts
+
+on:
+  push:
+    branches:
+      - main
+      - 'ci-parts-*'
+    paths:
+      - 'messaging/**'
+      - '.github/workflows/messaging-parts.yml'
+  workflow_dispatch:
+
+# The newest push of a branch is the one worth testing.
+concurrency:
+  group: messaging-parts-${{ github.ref_name }}
+  cancel-in-progress: true
+
+# What the tests run (packages from npm, pub, crates.io and Go's proxy) is given nothing it could write with. Only the
+# last job can.
+permissions:
+  contents: read
+
+env:
+  RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  part:
+    name: ${{ matrix.repo }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # at: its folder in messaging/. The version of Flutter is the one the app is built with (messaging-linux.yml);
+        # of Dart, the one the repository's own workflow names.
+        include:
+          - { repo: glacier-flutter, at: packages/glacier, flutter: 3.47.6 }
+          - { repo: uplink-relay, at: relay, dart: 3.11.6 }
+          - { repo: uplink-p2p, at: native/p2p, beside: packages/uplink_crypto }
+          - { repo: uplink-voicefx, at: native/voicefx, os: macos-26 }
+          - { repo: uplink-bridges, at: sidecar }
+          - { repo: uplink-keys-extension, at: extension }
+          - { repo: uplink-icons, at: packages/uplink_icons, flutter: 3.47.6 }
+          - { repo: uplink-notes, at: packages/uplink_notes, flutter: 3.47.6, os: macos-26, beside: packages/glacier packages/uplink_icons }
+          - { repo: uplink-docs, at: docs-src, dart: stable, sdk: true }
+          - { repo: uplink-crypto, at: packages/uplink_crypto, dart: stable }
+          - { repo: uplink-routes, at: packages/uplink_routes, flutter: 3.47.6 }
+          - { repo: uplink-plugin-kit, at: packages/uplink_plugin_kit, dart: stable }
+          - { repo: uplink-voice, at: packages/uplink_voice, flutter: 3.47.6, os: macos-26, brew: ffmpeg }
+          - { repo: uplink-plugins, at: plugins, dart: stable, beside: packages/uplink_plugin_kit }
+          - { repo: uplink-sdk, dart: stable, sdk: true, beside: relay }
+    runs-on: ${{ matrix.os || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Only the files this job needs, the rest fetched as it asks: glyph holds a good deal more.
+          sparse-checkout: messaging/tool/ci
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.sdk
+        with:
+          repository: UplinkMessenger/uplink-sdk
+          path: uplink-sdk
+          persist-credentials: false
+
+      # $ALONE/<at>, and what is beside it at its own place: the app's layout, with nothing of the app in it. The commit
+      # is the one in the repository's history whose files are these (git's name for a folder is the same everywhere),
+      # since glyph's own commits often don't name it.
+      - name: The repository, alone
+        env:
+          REPO: ${{ matrix.repo }}
+          AT: ${{ matrix.at }}
+          BESIDE: ${{ matrix.beside }}
+        run: |
+          alone="$RUNNER_TEMP/alone"
+          mkdir -p "$alone"
+          for p in $AT $BESIDE; do
+            git sparse-checkout add "messaging/$p"
+            mkdir -p "$alone/$(dirname "$p")"
+            cp -R "messaging/$p" "$alone/$p"
+          done
+          if [ -n "$AT" ]; then
+            tree=$(git rev-parse "HEAD:messaging/$AT")
+            git clone -q --bare --filter=tree:0 "https://github.com/UplinkMessenger/$REPO.git" "$RUNNER_TEMP/history"
+            commit=$(git -C "$RUNNER_TEMP/history" log --all --format='%H %T' | awk -v t="$tree" '$2 == t && !c { c = $1 } END { print c }')
+            [ -n "$commit" ] || echo "::warning::These files are no commit of UplinkMessenger/$REPO that is public."
+            part="$alone/$AT"
+          else
+            commit=$(git -C uplink-sdk rev-parse HEAD)
+            part="$GITHUB_WORKSPACE/uplink-sdk"
+          fi
+          { echo "PART=$part"; echo "COMMIT=$commit"; } >> "$GITHUB_ENV"
+          echo "$REPO at ${commit:-no public commit}"
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        if: matrix.dart
+        with:
+          sdk: ${{ matrix.dart }}
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        if: matrix.flutter
+        with:
+          flutter-version: ${{ matrix.flutter }}
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: ${{ matrix.brew }}
+        if: matrix.brew
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet ${{ matrix.brew }}
+
+      # uplink-p2p reads the vectors where the app keeps them; uplink-crypto has the same file.
+      - name: The ML-KEM vectors
+        if: matrix.repo == 'uplink-p2p'
+        run: |
+          mkdir -p "$RUNNER_TEMP/alone/test/vectors"
+          cp "$RUNNER_TEMP/alone/packages/uplink_crypto/test/vectors/ml_kem_768.json" "$RUNNER_TEMP/alone/test/vectors/"
+
+      - name: Its tests
+        run: |
+          export RELAY="$RUNNER_TEMP/alone/relay" KIT="$RUNNER_TEMP/alone/packages/uplink_plugin_kit" SDK="$GITHUB_WORKSPACE/uplink-sdk"
+          node messaging/tool/ci/parts.mjs run '${{ matrix.repo }}' "$PART" "$RUNNER_TEMP/result/${{ matrix.repo }}.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.repo }}
+          path: ${{ runner.temp }}/result/${{ matrix.repo }}.json
+          retention-days: 14
+
+  # What came of them, onto the results branch in one go, and the badges drawn anew from everything there.
+  results:
+    needs: part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      CI_STATUS: ${{ github.ref_name == 'main' && 'ci-status' || 'ci-status-trial' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: messaging/tool/ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: ${{ runner.temp }}/results
+
+      - run: node messaging/tool/ci/parts.mjs gather "$RUNNER_TEMP/results" "$RUNNER_TEMP/status"
+
+      - run: bash messaging/tool/ci/ci-badges.sh "$RUNNER_TEMP/status"

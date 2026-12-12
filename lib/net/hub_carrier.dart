@@ -115,6 +115,11 @@ class HubCarrier implements Carrier, QuietSender {
   /// before).
   int relayStartedAt = 0;
 
+  /// How many packets the relay said it was keeping for this account as it signed in last (`held`): what it hands over
+  /// first, on this connection. 0 before the first sign-in. A connection let go of before all of them have come loses
+  /// what it was written and never read (lib/net/homes.dart, Homes.moveTo, waits for them).
+  int heldAtSignIn = 0;
+
   /// Whether this install asked to be told when [id] comes and goes ([watch]): only then does [here] say anything of
   /// them.
   bool watching(String id) => _watched.contains(id);
@@ -286,8 +291,10 @@ class HubCarrier implements Carrier, QuietSender {
   final Map<String, String> refusedWhy = {};
 
   /// Takes a packet another connection of this install's brought, as though this route had: what another relay was
-  /// keeping for this install, handed over while that relay was asked something (lib/net/relay_ask.dart).
-  void adopt(String from, Uint8List bytes) => _arrived.add(Arrived(id, bytes, from: from));
+  /// keeping for this install, handed over while that relay was asked something (lib/net/relay_ask.dart), or signed in
+  /// at before a move to it (lib/net/homes.dart, Homes.moveTo), with the device of the account's that sent it where
+  /// that relay vouched for one.
+  void adopt(String from, Uint8List bytes, {String? device}) => _arrived.add(Arrived(id, bytes, from: from, device: device));
 
   /// Says something to the keeper of handles; false where the route is not up.
   bool sayHandles(Map<String, Object?> what) {
@@ -744,6 +751,8 @@ class HubCarrier implements Carrier, QuietSender {
       passRefused = null;
       passBusyFor = null;
       signedInAt = heardAt = _now().millisecondsSinceEpoch;
+      final held = m['held'];
+      heldAtSignIn = held is int && held > 0 ? held : 0;
       final relayNow = m['now'], since = m['since'];
       relayStartedAt = relayNow is int && since is int && since <= relayNow ? signedInAt - (relayNow - since) : 0;
       // Where this connection's rooms are, as the relay says it: a rooms' relay's address, or '' for the relay itself

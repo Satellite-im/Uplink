@@ -138,7 +138,8 @@ Future<void> _main(List<String> args) async {
   handles.moves = moves;
   // GHOST_ACCT_APPROVAL=1: a sign-in by password with no texted code waits for a device already signed in to approve it
   // (accounts.dart; the app's docs/DEVICE_APPROVAL.md). Off, sign-ins are answered as before.
-  final accounts = Accounts(dataDir: data, handles: handles, moves: moves, verbose: verbose, approval: env['GHOST_ACCT_APPROVAL'] == '1');
+  final accounts = Accounts(dataDir: data, handles: handles, moves: moves, verbose: verbose, approval: env['GHOST_ACCT_APPROVAL'] == '1',
+      newADay: int.tryParse((env['GHOST_ACCT_NEW_A_DAY'] ?? '').trim()), most: int.tryParse((env['GHOST_ACCT_MOST'] ?? '').trim()), megabytes: int.tryParse((env['GHOST_ACCT_MB'] ?? '').trim()));
   // The account each identity belongs to, on the admin page (handles.dart, accountOf).
   handles.accountOf = accounts.accountOf;
   // The app's Share feedback, filed in a Notion board (feedback.dart): the integration's secret and the board from the

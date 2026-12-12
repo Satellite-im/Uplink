@@ -41,14 +41,18 @@ import 'circle_drag.dart';
 import 'circle_face.dart';
 import 'circle_view.dart';
 import '../../kit/picture_decode.dart';
+import '../watched.dart';
 
 /// [view] as the circle's page: [CirclePage] round its [CircleSpaceList].
 class CircleList extends StatelessWidget {
-  const CircleList({super.key, required this.view});
+  const CircleList({super.key, required this.view, this.list});
   final CircleView view;
 
+  /// Its list, where it follows by itself what is said in the spaces (CircleScreen): nothing of that is in the header.
+  final Widget? list;
+
   @override
-  Widget build(BuildContext context) => CirclePage(view: view, body: CircleSpaceList(view: view));
+  Widget build(BuildContext context) => CirclePage(view: view, body: list ?? CircleSpaceList(view: view));
 }
 
 /// A circle's page: the way back, its face and name (a press opens its menu), Invite and its settings, and [body]
@@ -300,6 +304,7 @@ class CircleSpaceList extends StatelessWidget {
     final place = view.onPlaceSpace, moveGrouping = view.onMoveGrouping;
     final drags = view.canEdit && place != null;
     bool takesSpace(CircleDrag d, [String? not]) => d is CircleSpaceDrag && d.seed != not;
+    final drawnFor = view.drawnFor ?? Object();
     final list = ListView(
       padding: EdgeInsets.only(bottom: bevel ? t.space(2) : foot + t.space(4)),
       children: [
@@ -339,26 +344,33 @@ class CircleSpaceList extends StatelessWidget {
                 ),
               ),
             ),
-          for (final (i, s) in g.spaces.indexed) ...[
-            CircleDraggable(
-              enabled: drags,
-              data: CircleSpaceDrag(s.seed, g.name),
-              label: s.name,
-              child: CircleDropZone(
-                takes: drags ? (d) => takesSpace(d, s.seed) : (_) => false,
-                onDrop: (d, {required after}) {
-                  final seed = (d as CircleSpaceDrag).seed;
-                  final next = g.spaces.skip(i + 1).where((x) => x.seed != seed).firstOrNull?.seed;
-                  place!(seed, g.name, before: after ? next : s.seed);
-                },
-                child: CircleSpaceTile(space: s, selected: s.seed == view.selected, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
-              ),
+          for (final (i, s) in g.spaces.indexed)
+            // The space, those in its call and its threads, drawn again only where something was said in it or the list
+            // itself is made anew (CircleView.drawnFor).
+            DrawnFor(
+              key: ValueKey('circle-rows-${s.seed}'),
+              of: [drawnFor, context.tokens, ...s.said],
+              builder: (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                CircleDraggable(
+                  enabled: drags,
+                  data: CircleSpaceDrag(s.seed, g.name),
+                  label: s.name,
+                  child: CircleDropZone(
+                    takes: drags ? (d) => takesSpace(d, s.seed) : (_) => false,
+                    onDrop: (d, {required after}) {
+                      final seed = (d as CircleSpaceDrag).seed;
+                      final next = g.spaces.skip(i + 1).where((x) => x.seed != seed).firstOrNull?.seed;
+                      place!(seed, g.name, before: after ? next : s.seed);
+                    },
+                    child: CircleSpaceTile(space: s, selected: s.seed == view.selected, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
+                  ),
+                ),
+                // Who is in its call, each a row under it.
+                if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
+                // Its latest threads, each a row under it (GMFB-102).
+                for (final (j, th) in s.listedThreads.indexed) CircleThreadRow(space: s, thread: th, first: j == 0, last: j == s.listedThreads.length - 1, onPress: () => (view.onThread ?? (s, _) => view.onOpen(s))(s, th)),
+              ]),
             ),
-            // Who is in its call, each a row under it.
-            if (s.people.isNotEmpty || s.music != null) CircleVoicePeople(space: s, onPress: () => view.onOpen(s), onLongPress: view.onSpaceMenu == null ? null : () => view.onSpaceMenu!(s)),
-            // Its latest threads, each a row under it (GMFB-102).
-            for (final (j, th) in s.listedThreads.indexed) CircleThreadRow(space: s, thread: th, first: j == 0, last: j == s.listedThreads.length - 1, onPress: () => (view.onThread ?? (s, _) => view.onOpen(s))(s, th)),
-          ],
         ],
         if (view.spaces.isEmpty)
           Padding(

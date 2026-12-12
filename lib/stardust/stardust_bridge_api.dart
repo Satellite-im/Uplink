@@ -4,7 +4,8 @@
 /// wallet's (lib/wallet/own_wallet.dart, [OwnWallet.quoteCall]); lib/ui/wallet/stardust_move.dart joins the two.
 ///
 /// Each route is a POST of a small JSON body, signed by the account's hub key under `ghost-stardust v1`, as the souls
-/// routes are (lib/souls/souls_send.dart), at the relay where the account's Stardust is kept ([sharedHubFor]).
+/// routes are (lib/souls/souls_send.dart), at the relay where the account's Stardust is kept: the box from any of
+/// Uplink's relays, or in a browser the page's own relay ([sharedHubHere], lib/net/official_relays.dart).
 library;
 
 import 'dart:convert';

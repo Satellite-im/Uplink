@@ -452,6 +452,74 @@ renames, moves and removals made) by updated devices once the circle has a key; 
 open, and it sees the rest once it updates. What it uploads itself is still sealed the old way and still read by every
 build. Tests: `test/files_space_test.dart`, "in a circle, under its keys".
 
+### History from devices, signed by each writer
+
+Matt, 2026-12-11: "start on the per-message author signatures". What a space's chat says under a key since changed
+reaches a device that comes in after the change only from another device: the relay's kept packets under the old key
+are dropped as stale, and a history answer (`hist`, then `votes`, `reacts` and `dels`) is sealed under the newest.
+The relay says who sent the answer, not who wrote what is in it, so since 0.13.61 (0aed7901, after the live suite's
+forgery of the owner's words) an answer was taken only for its sender's own entries. Everyone else's, and so
+everything said before a change that the relay no longer kept, was lost to a newcomer, and in a blend the catch-up
+after a split key (`_keySettled`) brought only the answerer's own.
+
+Since then every message, edit, deletion, vote and reaction is signed by whoever said it, with their device's net key
+(`NetSigner`), and the signature (`sl`: their 33-byte key, then the 64-byte signature, in base64) goes with it and is
+kept with it (lib/voice/space_seals.dart). The SDK signs the same packets in another form
+under `sg` (uplink-sdk, PROTOCOL.md); its `sg` is passed over here, and a deletion goes with that signature as well as its
+seal, since the SDK's chat takes what was written with it away for nothing less. What is signed starts with words naming it and its version, then the
+space's chat room (`VoiceChannel.chatRoom`, the same under every key), then who:
+
+| What | Signed bytes after `uplink-space <kind> v1\n`, the room and who said it |
+| --- | --- |
+| A message (`msg`) | The SHA-256 of its fields but its words, in canonical JSON (id, time, name, thread, files, sticker, voice, poll, note, reply, blend circle, receipt, cards); then the SHA-256 of its words and mentions |
+| An edit (`edit`) | The message's id, the edit's time, the SHA-256 of the new words and mentions |
+| A deletion (`del`) | The message's id |
+| A vote (`vote`) | The poll's id, the time, the answers chosen |
+| A reaction (`react`) | The message's id, the emoji, on or off, the time |
+
+Strings go as two bytes of length and their UTF-8, times as eight bytes. `test/space_seals_vectors.json` pins every
+layout. An edited message carries the hash of the words its own signature covers (`sh`) and the edit's signature
+(`se`), so a device can hand it on as it now reads.
+
+Each is signed as it goes rather than as it is said: what waits for the relay or for the circle's key waits as before,
+and is signed when it goes. A key held in Dart (a computer's) signs at once; a phone's, in its keystore, is waited
+for, and what is being signed is kept with the space's other things until it has gone, so that a restart meanwhile
+signs it again.
+
+- **A history answer** (`HangoutRoom._heardHistory`): the sender's own person's entries are taken on its word, as
+  ever. Anyone else's only where its signature holds for the writer it names (`NetCrypto.idOf` of the key in it is
+  that writer), and where edited, the edit's signature too, by the same person; then the checks a live one gets (their
+  role may write there, not banned, not put out of the circle, may post in a read-only space). A deletion is taken
+  only where whoever signed it may delete that message: its writer, the owner, or a role above it with Manage
+  messages. Unsigned entries of anyone else's are passed over as before. A device hands on only what it can: its own
+  person's, and anyone else's signed whole. A message taken away is not taken again when it comes again, from a device
+  that hadn't had the deletion yet or from the relay's kept copy.
+- **Live**, what comes is still taken on the relay's word who sent it, since a build from before signs nothing. A
+  signature that is there and doesn't hold drops it: a message is taken out once its signature is checked, and an
+  edit, a deletion, a vote or a reaction is taken only once it is.
+- **Why it can't be moved.** The room is in every signature, so nothing signed in one space passes in another; a
+  message's thread, time and id are in its own, so it can't be moved or dated again; an edit's id and time are in its,
+  so an older edit can't be passed off as newer or put on another message.
+- **Checking** is P-256 in Dart, about 3 ms a signature (`P256`, lib/voice/p256_check.dart, against pointycastle's 12),
+  more than a few at once on an isolate of their own; in a browser, the browser's own WebCrypto
+  (lib/voice/seal_check_web.dart), as Dart compiled to JavaScript takes hundreds of milliseconds a signature.
+  Signing is the device's own net key (`netSign`), and in a browser the browser's own too: pointycastle compiled to
+  JavaScript held the page still for some 190 ms at each thing said, WebCrypto takes about one. The check was run over
+  Wycheproof's 260 cases for P-256 with SHA-256 (none differed) and is held to pointycastle's in
+  `test/space_seals_test.dart`.
+- **Builds from before** read none of it: the fields are ones they pass over, a vote's and a reaction's signatures go
+  in maps of their own beside them (`vs`, `rs`), and `dels` is a kind they have no case for.
+- **What it costs:** a signature is proof anyone can check. A member who shows someone a message with its signature shows
+  that its writer's key signed it, where before there was only the member's word for it. One-to-one messages carry no
+  such signature.
+- **Not covered:** messages kept from before (no signature) stay shown where they are and are handed on by nobody but
+  their writer. A deletion from a build before has no signature: it is kept by whoever took it, so that the message
+  isn't taken again, but not handed on. A signed one reaches a device that was away only from a device that took it
+  signed, and only where the answer names it: a member who leaves one out can't be caught at it. The SDK doesn't speak
+  in a circle's spaces yet; when it does, the vectors are what it signs by. Tests: `test/space_seals_test.dart`,
+  `test/hangout_test.dart` ("signed history"), `test/circle_keys_test.dart` ("what was said under an older key"),
+  `test/live/circles_messages_live_test.dart`.
+
 ### Mixed versions in circles
 
 - A build from before keeps sealing with the seed's keys. Newer builds open what it sends until the circle's key first

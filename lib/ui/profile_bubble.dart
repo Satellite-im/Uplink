@@ -32,6 +32,7 @@ import 'cosmetics_picker.dart' show chooseBannerPicture, wearBanner;
 import 'cosmetics_ui.dart';
 import 'special_badges.dart';
 import 'dialup/dialup.dart' show Bevel, BevelStyle, isBevelChrome;
+import 'ion_name.dart' show MovesOnlyWhen;
 import 'name_tags.dart' show NameTag, nameplateStyle;
 import 'nav_bar.dart' show HoverTip, NavItem, NavRing;
 import 'nav_rail.dart';
@@ -150,7 +151,11 @@ class _ProfileBubbleState extends State<ProfileBubble> {
         Expanded(
           child: Row(children: [
             Flexible(
-              child: nameplateStyle(me.cosmetics.nameplate) != null
+              // Still until the pointer or the keyboard is on the panel, as the island's is (lib/ui/profile_island.dart):
+              // it is on every screen, and a plate that moves redraws the window thirty times a second.
+              child: MovesOnlyWhen(
+                moving: state.hovered || state.focused,
+                child: nameplateStyle(me.cosmetics.nameplate) != null
                   // On the plate itself, as a name sits on it in a chat (lib/ui/name_tags.dart), drawn crisp on the
                   // panel's own tone; made smaller to fit the panel, never cut, a step clear of its top and foot.
                   ? SizedBox(
@@ -163,6 +168,7 @@ class _ProfileBubbleState extends State<ProfileBubble> {
                       ),
                     )
                   : NameEffectText(name.isEmpty ? 'You'.t : name, key: const ValueKey('profile-panel-name'), id: me.cosmetics.name, style: pageText(t, t.fontSize('sm'), weight: 'bold', color: ink, height: 1.25)),
+              ),
             ),
             // The marks the app shows beside your name (the verified number, the badge you chose to show).
             if (me.username != null) Padding(padding: EdgeInsetsDirectional.only(start: t.space(1)), child: VerifiedBadge(key: const ValueKey('profile-panel-badges'), id: '', username: me.username!, me: true, size: 14)),

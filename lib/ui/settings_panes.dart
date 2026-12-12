@@ -10,6 +10,7 @@ import '../api/remote.dart';
 import '../api/server.dart';
 import 'setup.dart' show TextsStep;
 import 'api_pane.dart';
+import 'test_status_pane.dart' show testStatusHue, testStatusPane, testStatusSummary;
 import 'app_lock_ui.dart' show AppLockPane, appLockSummary;
 import '../inbox/inbox.dart';
 import 'blocking.dart';
@@ -167,6 +168,7 @@ List<SettingsSection> _ownSections() {
     settingsFolded(id: 'about-app', label: 'About', icon: _icon(Lucide.info), hue: 'graphite', group: 'app', parts: [part('about', 'about-app'), part('updates', 'about-app')]),
     own('developer'),
     own('api'),
+    own('tests'),
   ];
   // The pages Security's switches open, each by its row there (security_page.dart), so no row of their own on it;
   // still opened by their ids, and searched.
@@ -583,6 +585,19 @@ List<SettingsSection> _sectionsEach() => [
     summary: (m) => [if (ApiServer.on(m.app)) 'On this phone', if (ApiRemote.on(m.app)) 'Through the relay'].join(' · ').ifEmptyThen('Off'),
     page: apiPane,
   ),
+  // Settings › E2E & Unit Tests, in developer mode on every device (lib/ui/test_status_pane.dart; Matt, 2026-12-11: "as
+  // you're writing them I want to maintain a section in the app when developer is enabled that says "E2E & Unit Tests"
+  // and it shows the status of every test in segmented progress bars"): the last runs, bundled with the build.
+  SettingsSection(
+    id: 'tests',
+    label: 'E2E & Unit Tests',
+    icon: _icon(Lucide.flaskConical),
+    hue: testStatusHue,
+    group: 'app',
+    when: (m) => m.app.flag('dev_mode', fallback: false),
+    summary: testStatusSummary,
+    page: testStatusPane,
+  ),
   SettingsSection(
     id: 'about',
     // The phone app's; a computer's is under "This Mac". The App Store build's iPhone has it too (lib/store_build.dart):
@@ -611,7 +626,7 @@ String sealedWords(String hubUrl) {
 /// The version this build is, where Android has not said (the screens drawn in tests). What's New is shown once this
 /// differs from the last version seen (lib/ui/whats_new.dart), so it goes with pubspec.yaml's version: a release
 /// refuses one where they differ (tool/lib/notes.mjs; 0.12.55 and 0.12.56 went out still saying 0.12.54).
-const appVersion = '0.13.63';
+const appVersion = '0.13.64';
 
 // --- Language ---------------------------------------------------------------------------------------------------------
 

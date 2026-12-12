@@ -14,6 +14,10 @@ import 'sha256.dart';
 /// thread, for when the relay stops or the caller has promised what it said is kept. Either way it goes to a file
 /// beside and is renamed over, so the file is always whole, and of two writes the later one stands: an older one still
 /// under way never lands after a newer.
+///
+/// Written, and read back ([read]), [piece] by [piece], never as one string: made whole, the words of a file took ten
+/// times its size, and 34 MB of accounts took the main relay past the memory it may have (the relay's second audit,
+/// 2026-12-12).
 class KeptWhole {
   KeptWhole(this.file);
 
@@ -27,8 +31,11 @@ class KeptWhole {
   bool get waiting => _waiting > 0;
   int _waiting = 0;
 
+  /// How much of a file is in memory at once as it is written or read.
+  static const piece = 64 << 10;
+
   /// Writes [all] soon: it is asked for as the write begins (after any write under way), copied to another isolate
-  /// and put into words there; where it can't be sent, here. [done] is told once it is the file, and not where a
+  /// (its strings are shared, not copied) and written from there; where it can't be sent, here. [done] is told once it is the file, and not where a
   /// newer write overtook it.
   Future<void> soon(Object? Function() all, {void Function()? done}) {
     final mine = ++_asked;
@@ -38,13 +45,13 @@ class KeptWhole {
       try {
         if (before != null) await before;
         if (mine != _asked) return;
-        final words = await _words(all());
-        if (mine != _asked) return;
         await file.parent.create(recursive: true);
+        if (mine != _asked) return;
         final tmp = File('${file.path}.async.tmp');
         await tmp.writeAsString('', flush: false);
         ownerOnly(tmp.path);
-        await tmp.writeAsString(words, flush: true);
+        if (mine != _asked) return;
+        await _writeAside(all(), tmp.path);
         // Looked at and renamed in one step of this thread, so [now] can't come between.
         if (mine != _asked) return;
         tmp.renameSync(file.path);
@@ -58,19 +65,48 @@ class KeptWhole {
   }
 
   // Apart, so the isolate is sent [all] and nothing else of whoever asked.
-  static Future<String> _words(Object? all) async {
+  static Future<void> _writeAside(Object? all, String path) async {
     try {
-      return await Isolate.run(() => jsonEncode(all));
+      await Isolate.run(() => _write(all, path));
     } catch (_) {
-      return jsonEncode(all);
+      _write(all, path);
     }
+  }
+
+  /// [all] as JSON in the file at [path], which is there already, from its start; on disk before this returns.
+  static void _write(Object? all, String path) {
+    final out = File(path).openSync(mode: FileMode.writeOnly);
+    try {
+      JsonUtf8Encoder(null, null, piece).startChunkedConversion(_ToFile(out))
+        ..add(all)
+        ..close();
+      out.flushSync();
+    } finally {
+      out.closeSync();
+    }
+  }
+
+  /// The JSON in [file], read a piece at a time. Throws where it isn't there or isn't JSON whole.
+  static Object? read(File file) {
+    Object? all;
+    final words = const Utf8Decoder().fuse(const JsonDecoder()).startChunkedConversion(ChunkedConversionSink.withCallback((l) => all = l.single));
+    final from = file.openSync();
+    try {
+      for (var b = from.readSync(piece); b.isNotEmpty; b = from.readSync(piece)) {
+        words.add(b);
+      }
+    } finally {
+      from.closeSync();
+    }
+    words.close();
+    return all;
   }
 
   /// Writes [all] before this returns; whether it did.
   bool now(Object? all) {
     _asked++;
     try {
-      writeOwnerOnly(file, jsonEncode(all));
+      _ownerOnly(file, (tmp) => _write(all, tmp));
       return true;
     } catch (e) {
       stderr.writeln('${file.path} could not be written: $e');
@@ -79,12 +115,14 @@ class KeptWhole {
   }
 
   /// [text] as [file], by way of a file beside it that only the relay's own user can read.
-  static void writeOwnerOnly(File file, String text) {
+  static void writeOwnerOnly(File file, String text) => _ownerOnly(file, (tmp) => File(tmp).writeAsStringSync(text));
+
+  static void _ownerOnly(File file, void Function(String tmp) write) {
     file.parent.createSync(recursive: true);
     final tmp = File('${file.path}.tmp');
     tmp.writeAsStringSync('');
     ownerOnly(tmp.path);
-    tmp.writeAsStringSync(text);
+    write(tmp.path);
     tmp.renameSync(file.path);
   }
 
@@ -98,6 +136,19 @@ class KeptWhole {
   }
 
   static bool _warned = false;
+}
+
+/// The pieces of a file being written, put in it as they come.
+class _ToFile implements Sink<List<int>> {
+  _ToFile(this.out);
+
+  final RandomAccessFile out;
+
+  @override
+  void add(List<int> data) => out.writeFromSync(data);
+
+  @override
+  void close() {}
 }
 
 /// The secret a verified phone number's hash is kept under (audit of 2026-12-11, L23; Matt: "Re-key with a secret").

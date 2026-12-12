@@ -7,9 +7,11 @@ One tag puts a space's chat on any web page: your site's global chat, a live cha
 ## Add it to a page
 
 ```
-<script src="https://satellite.im/sdk/uplink-chat.js" defer></script>
+<script src="https://satellite.im/sdk/uplink-chat-0.1.0-09a5c493923f.js" integrity="sha384-EhJrR/YAAi1Z6/36n27Of7JUon0diLLDw9VdXf6m3OSAV14/eMuzJ6SY9WAHsk/F" crossorigin="anonymous" defer></script>
 <uplink-chat space="https://satellite.im/join/#…"></uplink-chat>
 ```
+
+The first line names one version of the script and its hash, so a visitor's browser runs that file or nothing: whoever could change what satellite.im serves could still change nothing on your page. To move to a newer version, take the lines from here again. `https://satellite.im/sdk/uplink-chat.js`, with no hash, is always the newest, and leaves your page trusting whoever can change that file.
 
 That is all: no build step and no server of your own. `space` is a space's link. [The dashboard](https://uplinkmessenger.com/docs/sdk/dashboard/) makes one and gives you these two lines with it filled in; [`uplink new`](https://uplinkmessenger.com/docs/sdk/cli/) or [the library](https://uplinkmessenger.com/docs/sdk/spaces/) make one too.
 
@@ -22,6 +24,10 @@ uplink-chat { height: 70vh; }
 ## Visitors
 
 The first time someone opens the page, their browser makes them a key and keeps it in your site's storage, so they come back as the same person. They pick a name before they first write, and can change it from the chat. Each site's visitors have their own key: the same person on two sites is two people.
+
+The browser also keeps who runs the chat, as the owner or an admin last signed it, so somebody since removed can't pass themselves off as an admin to a visitor who comes back. A first visit, or one after the site's storage was cleared, has nothing to hold it against: until the visitor hears the owner's latest word, somebody who was an admin once can look like one still and, in that visitor's browser, hide messages or shut them out. They can't write as the owner.
+
+The owner and the moderators can take a visitor's message away from the Uplink app or Uplink Admin too. Those don't sign a deletion yet, so the chat takes the relay's word for who sent it: a dishonest relay could use that to hide visitors' messages from the people reading through it, also ones already on the screen. It can't change what anyone wrote, write in their name, or hide what the owner, the admins and the moderators signed. In a feed, a leader's signed posts are out of its reach too where their role may manage messages or is of rank 20 or more.
 
 The link is in the page, so anyone who can read the page can read the chat. That is what a site's chat is for. For anything private, use a space whose link you don't publish.
 
@@ -116,7 +122,7 @@ uplink-chat {
 }
 ```
 
-Role colours set in the space show on names, and owners, admins and moderators carry a tag beside theirs.
+Role colours set in the space show on names, and owners, admins and moderators carry a tag beside theirs. On a message its writer didn't sign, as the Uplink app's aren't yet, the tag reads *Owner · unverified*: who wrote it is then the relay's word.
 
 ## With a bundler, or on your own server
 

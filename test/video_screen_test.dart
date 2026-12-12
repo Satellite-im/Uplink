@@ -23,7 +23,7 @@ void main() {
     final fake = FakeVideoPlayer();
     VideoPlayerPlatform.instance = fake;
     final sheet = await loadSheet(tester);
-    await pumpScreen(tester, sheet, const VideoScreen(path: '/tmp/none.mp4', title: 'Maya Chen'), AppState());
+    await pumpScreen(tester, sheet, const VideoScreen(path: 'test/fixtures/media/true.mp4', title: 'Maya Chen'), AppState());
     // The player is made once the screen has come in (at most 600 ms on).
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 100));
@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.byType(GhostSpinner), findsOneWidget, reason: 'the screen is there at once, waiting');
     expect(fake.calls, isNot(contains('play')));
-    file.complete('/tmp/none.mp4');
+    file.complete('test/fixtures/media/true.mp4');
     // Then made once the screen has come in (this page never says it has: the wait's 600 ms cap).
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(milliseconds: 100));

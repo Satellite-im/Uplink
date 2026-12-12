@@ -48,8 +48,8 @@ class DevSource {
 
   static const kinds = ['file', 'paste', 'link', 'api'];
 
-  /// A link, or a file with a path on a Mac or Windows.
-  bool get reloadable => (kind == 'link' && url != null) || (kind == 'file' && path != null && (PlatformInfo.isMacOS || PlatformInfo.isWindows));
+  /// A link, or a file with a path on a computer.
+  bool get reloadable => (kind == 'link' && url != null) || (kind == 'file' && path != null && (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux));
 
   Map<String, Object?> toJson() => {'kind': kind, if (url != null) 'url': url, if (path != null) 'path': path, if (name != null) 'name': name};
 

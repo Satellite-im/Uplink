@@ -512,6 +512,36 @@ souls and the rest have moved. Kept for good, a few hundred bytes each; nothing 
 moved keeps a tombstone in `accounts.json` (its address and the new one, the day, the move, its password's proof and
 settings, and its devices' numbers until the 24 hours are out), never its blobs.
 
+**Accounts' limits.** The accounts' sealed backups are all in memory, so there is a most to them, each a setting in the
+env file, read as the relay starts:
+
+| Setting | Default | What it limits | How far, in 300 MB of memory |
+|---|---|---|---|
+| `GHOST_ACCT_NEW_A_DAY` | 500 | Accounts made in a day (UTC) by everyone together, and their backups at 8 KB for each: 4 MB | It takes no memory itself: 2,000 is all of the next two in a day |
+| `GHOST_ACCT_MOST` | 2000 | Accounts in all | 2,000. 5,000 needs more memory for the relay |
+| `GHOST_ACCT_MB` | 16 | Megabytes of backups at which no more accounts are taken. Those here already may grow to one and a half times it, by a quarter of it a day, and save small changes up to two and a half times it | 16, or 24 where the relay has little else to hold |
+
+Whichever comes first stops new accounts: backups of 11 KB each come to 16 MB at about 1,450. Each account's list of
+devices is in memory too, up to twenty, and is most of it where there are many accounts. The most the relay took while
+writing, measured with the accounts alone in the program and twenty devices on each:
+
+| Accounts | 24 MB of backups | 40 MB |
+|---|---|---|
+| 2,000 | 136 MB | 162 MB |
+| 5,000 | 223 MB | 252 MB |
+| 14,000 | 483 MB | |
+
+Everything else the relay holds is on top of that, so look at what it uses first
+(`systemctl show ghost-relay -p MemoryCurrent -p MemoryPeak`), and give it more memory (`MemoryMax`) before raising
+these far.
+
+When someone is turned away the log says so once a day for each limit, with the setting to raise. Accounts made up to
+fill it use the same room as anyone's, so made day after day they reach the total, and then nobody new gets in until
+the relay's keeper removes them or raises it. Those with an account still sign in whatever is full, save what stays
+within the same kilobyte, and can start over with new keys. While no new accounts are taken, starting over needs an
+account at least seven days old (one that has just started over counts as new), and all those doing it at once may take
+a quarter of `GHOST_ACCT_MB` together.
+
 **The hub's packets for people who are away**, and what a room keeps for whoever joins later (a space's words,
 deletions, roster and reactions), are held in memory, and a restart loses them, unless the relay's keeper sets
 `GHOST_HUB_KEEP_HELD=1` (off by default; `lib/held_store.dart`). Then they are on the machine's disk too, under

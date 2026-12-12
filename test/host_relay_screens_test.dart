@@ -316,6 +316,18 @@ void main() {
       return true;
     }));
     await h.shoot(tester, section(), 'host-uplink-relay-download', size: const Size(412, 420), dir: _dir);
+    // Uplink Relay is a Mac's app: anywhere else, Linux in CI (tool/ci/messaging-tests.yml), the section says it isn't
+    // out there yet and offers a server alone, whatever is installed.
+    if (!Platform.isMacOS) {
+      expect(find.text('Uplink Relay isn\'t out for this computer yet. On a computer that stays on, run the server program instead.'), findsOneWidget);
+      for (final mac in ['uplink-relay-download', 'uplink-relay-move', 'uplink-relay-runs']) {
+        expect(find.byKey(ValueKey(mac)), findsNothing, reason: mac);
+      }
+      await tester.tap(find.byKey(const ValueKey('uplink-relay-server')));
+      expect(links, [uplinkRelayServerDocs]);
+      await tester.pumpWidget(const SizedBox());
+      return;
+    }
     await tester.tap(find.byKey(const ValueKey('uplink-relay-download')));
     await tester.tap(find.byKey(const ValueKey('uplink-relay-server')));
     expect(links, [uplinkRelayDownload, uplinkRelayServerDocs]);

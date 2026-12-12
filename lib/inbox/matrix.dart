@@ -4,7 +4,6 @@ import 'dart:io';
 import '../platform_info.dart';
 import '../files/received_file.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
 import '../app_state.dart';
@@ -13,6 +12,7 @@ import '../sms.dart';
 import '../net/crypto.dart' show NetCrypto;
 import 'helper_start.dart';
 import 'helper_store.dart';
+import 'helper_watch.dart';
 import 'inbox.dart';
 import 'kept_writer.dart';
 
@@ -33,7 +33,7 @@ abstract class MatrixLink {
 /// device, and the person's recovery key ([unlock]) signs it with their cross-signing keys and brings the key backup
 /// down, so older messages decrypt. Direct chats and group rooms both show; a group is a group chat here. The server
 /// keeps history, so [load] brings what came before; what has been seen is kept in [_file] to show at once.
-class Matrix extends InboxNetwork {
+class Matrix extends InboxNetwork with HelperWatch {
   Matrix({this.soon = false, this.link, this.folder});
 
   @override
@@ -97,6 +97,7 @@ class Matrix extends InboxNetwork {
   Future<void> start(AppState app) async {
     _app = app;
     if (soon) return;
+    helperAsked();
     final link = await (this.link ?? _process)();
     if (link == null) {
       _state = InboxState.unavailable;
@@ -104,11 +105,24 @@ class Matrix extends InboxNetwork {
       notifyListeners();
       return;
     }
-    _link = link;
     _read();
-    _sub = link.heard.listen(_heard);
+    _listen(link);
     _state = InboxState.signedOut;
     notifyListeners();
+    await _askWhere();
+  }
+
+  /// Hears [link], the helper now running, and knows when it ends.
+  void _listen(MatrixLink link) {
+    helperUp();
+    _link = link;
+    _sub = link.heard.listen(_heard, onDone: () => _ended(link));
+  }
+
+  /// Asks the helper just started whether it is signed in, and to whom; [again] where it was started after an end.
+  Future<void> _askWhere({bool again = false}) async {
+    // Signed out of while no helper was there to hear it: told first.
+    if (signOutWaits && !await _signOutAgain()) return;
     try {
       final s = (await _ask('status') as Map?) ?? const {};
       if (s['logged_in'] == true) {
@@ -118,9 +132,54 @@ class Matrix extends InboxNetwork {
         _me = s['user_id'] as String?;
         _account = _me;
         _state = InboxState.ready;
+        _error = null;
+        notifyListeners();
+      } else if (again) {
+        // Not signed in, though it may have been before it ended.
+        if (_state == InboxState.ready) _state = InboxState.signedOut;
+        if (_error == keepsStopping) _error = null;
         notifyListeners();
       }
+      if (s['logged_in'] == false && s['resuming'] != true) await _clearLeft();
     } catch (_) {}
+  }
+
+  /// The helper ended (a crash, or the system let it go): whatever waited on it fails, and it is started again
+  /// (lib/inbox/helper_watch.dart). What it was signed in to still shows meanwhile.
+  void _ended(MatrixLink link) {
+    if (!identical(_link, link) || _disposed) return;
+    _link = null;
+    unawaited(_sub?.cancel());
+    _sub = null;
+    final waiting = [..._waiting.values];
+    _waiting.clear();
+    for (final w in waiting) {
+      if (!w.isCompleted) w.completeError(StateError('Matrix isn\'t running'));
+    }
+    if (_state == InboxState.signingIn) {
+      _state = InboxState.signedOut;
+      unawaited(cancelBrowser());
+    }
+    _stopped();
+  }
+
+  /// Its next start is asked for, and said where it has ended a few times in a row.
+  void _stopped() {
+    helperEnded(_startAgain);
+    if (troubled) _error = HelperStore.instance.error('matrix') ?? keepsStopping;
+    notifyListeners();
+  }
+
+  Future<void> _startAgain(bool Function() wanted) async {
+    if (_disposed || _link != null) return;
+    final link = await (this.link ?? _process)();
+    // Switched off meanwhile, or started by the person.
+    if (_disposed || _link != null || !wanted()) return unawaited(link?.close());
+    if (link == null) return _stopped();
+    _listen(link);
+    // Signed out of meanwhile.
+    if (_state == InboxState.unavailable) _state = InboxState.signedOut;
+    await _askWhere(again: true);
   }
 
   @override
@@ -158,6 +217,10 @@ class Matrix extends InboxNetwork {
 
   /// The helper says who is signed in: ready, and the rooms asked for.
   void _signedIn(Map s) {
+    if (signOutWaits) {
+      unawaited(_signOutAgain());
+      return;
+    }
     _me = s['user_id'] as String?;
     final shown = '${s['name'] ?? ''}'.trim();
     _account = shown.isEmpty ? _me : '$shown ($_me)';
@@ -221,6 +284,12 @@ class Matrix extends InboxNetwork {
     _error = null;
     _state = InboxState.signingIn;
     notifyListeners();
+    if (!await _signOutAgain()) {
+      _error = stillSignedIn;
+      _state = InboxState.signedOut;
+      notifyListeners();
+      return;
+    }
     try {
       final s = await _ask('login_password', {'homeserver': homeserver.trim(), 'user': user.trim(), 'password': password, if (plain) 'insecure': true}) as Map?;
       _signedIn(s ?? const {});
@@ -243,6 +312,12 @@ class Matrix extends InboxNetwork {
     _error = null;
     _state = InboxState.signingIn;
     notifyListeners();
+    if (!await _signOutAgain()) {
+      _error = stillSignedIn;
+      _state = InboxState.signedOut;
+      notifyListeners();
+      return;
+    }
     final HttpServer server;
     try {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -309,23 +384,46 @@ class Matrix extends InboxNetwork {
     }
   }
 
+  /// Tells a helper that came up signed in of a sign-out the one before it did not hear.
+  Future<bool> _signOutAgain() => sayOut(() => _ask('logout'), _letGo);
+
   @override
   Future<void> signOut() async {
     await cancelBrowser();
-    try {
-      await _ask('logout');
-    } catch (_) {}
-    _rooms.clear();
-    _messages.clear();
-    _end.clear();
-    _files.clear();
-    await forgetHelperFiles(_dir);
+    // Where the helper doesn't hear it (it ended, or is stuck), the next one is told ([_signOutAgain]).
+    signOutWaits = true;
+    if (!await _signOutAgain()) await _letGo();
     _account = null;
     _me = null;
     _verified = false;
-    _state = _link == null ? InboxState.unavailable : InboxState.signedOut;
+    _state = _link == null && !helperComing ? InboxState.unavailable : InboxState.signedOut;
     _save();
     notifyListeners();
+  }
+
+  /// Lets go of what is kept of the account here, and the files brought down for it.
+  Future<void> _letGo() async {
+    _rooms.clear();
+    _messages.clear();
+    _end.clear();
+    _media.clear();
+    _files.clear();
+    // At once, and after a write already begun, which would land on top of it: closed before it is written, the app
+    // would find it all again.
+    await _writer.settled;
+    _save();
+    flush();
+    await forgetHelperFiles(_dir);
+  }
+
+  @override
+  Future<void> clearLeft(AppState app) async {
+    if (app.choice('inbox_on_$id', '') == 'off') await clearLeftBehind(_dir);
+  }
+
+  /// The helper says nobody is signed in: what an earlier sign-out left here goes ([leftBehind]).
+  Future<void> _clearLeft() async {
+    if (await leftBehind(_dir) && _state == InboxState.signedOut) await _letGo();
   }
 
   // --- what the helper says ---------------------------------------------------------------------------------------
@@ -337,6 +435,10 @@ class Matrix extends InboxNetwork {
       final w = _waiting.remove(id.toInt());
       if (w == null) return;
       m['ok'] == true ? w.complete(m['result']) : w.completeError(StateError('${m['error'] ?? 'Matrix did not answer'}'));
+      return;
+    }
+    // Signed out of, and this helper not told yet: nothing it says of the account is taken.
+    if (signOutWaits) {
       return;
     }
     switch (m['ev']) {
@@ -890,7 +992,6 @@ class Matrix extends InboxNetwork {
   void _save() => _writer.save();
 
   /// Writes what is kept now (a test's end, the app going).
-  @visibleForTesting
   void flush() => _writer.flush();
 
   /// Asks the helper to do [op] and waits for its answer; fails with the helper's reason, or where it never answers.
@@ -924,6 +1025,7 @@ class Matrix extends InboxNetwork {
   @override
   void dispose() {
     _disposed = true;
+    helperDone();
     flush();
     unawaited(cancelBrowser());
     _sub?.cancel();
@@ -964,7 +1066,13 @@ class _ProcessLink implements MatrixLink {
         final m = jsonDecode(line);
         if (m is Map) _in.add(m.cast<String, Object?>());
       } catch (_) {}
+    }, onDone: () {
+      // It says no more, so it has ended or is no use: those hearing it are told by the stream's own end.
+      p.kill();
+      unawaited(_in.close());
     });
+    // What was being written to it as it ended fails here, and is answered for by its end.
+    unawaited(p.stdin.done.then((_) {}, onError: (_) {}));
     p.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
       final kept = MatrixLog.keep(line);
       if (kept != null) Sms.instance.devLog('matrix', kept);

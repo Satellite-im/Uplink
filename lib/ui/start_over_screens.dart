@@ -158,6 +158,14 @@ class _StartOverScreenState extends State<StartOverScreen> {
       final again = await Recovery.instance.begin(_draft, _password.text);
       if (!again && mounted) await push<void>(context, (_) => const RestartScreen());
     } catch (e) {
+      // Begun, and stopped on the way (the relay out of reach): it goes on by itself, so where it stands is shown, not
+      // that nothing has changed, and not a button that would be refused.
+      if (mounted && Recovery.instance.underway) {
+        final pages = Navigator.of(context);
+        pages.pop();
+        unawaited(pushOn<void>(pages, context, (_) => const StartOverProgressScreen()));
+        return;
+      }
       if (mounted) {
         setState(() {
           _step = StartOverStep.password;

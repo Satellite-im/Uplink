@@ -6,7 +6,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/account/account.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/art/lucide.g.dart';
 import 'package:ghost_messaging/l10n/words.dart';
+import 'package:ghost_messaging/ui/common.dart' show push;
+import 'package:ghost_messaging/ui/computers.dart' show PairButton;
 import 'package:ghost_messaging/ui/start_over_screens.dart';
 import 'package:ghost_relay/accounts.dart';
 import 'package:ghost_relay/handles.dart';
@@ -91,6 +94,38 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('start-over-make')));
     await settle(tester);
     expect(find.text('The two passwords are not the same.'), findsOneWidget);
+  });
+
+  testWidgets('begun, and the relay out of reach on the way: where it stands is shown, not that nothing has changed', (tester) async {
+    late AccountDraft draft;
+    await tester.runAsync(() async {
+      await phone.claim('maya');
+      await phone.account.create(phone.account.draft(), 'correct horse battery');
+      draft = phone.account.draft();
+    });
+    Recovery.instance = r = Recovery(phone.account);
+    // The new account put on the relay, and the answer to the device's listing lost.
+    phone.answersLost.add('acct-devices');
+    final sheet = await loadSheet(tester);
+    await pumpScreen(tester, sheet, Builder(builder: (context) => PairButton(label: 'Open', icon: Lucide.keyRound, onPressed: () => push<void>(context, (_) => StartOverScreen(step: StartOverStep.password, draft: draft)))), AppState());
+    await settle(tester);
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    await tester.enterText(find.byType(EditableText).at(0), 'a new long password');
+    await tester.enterText(find.byType(EditableText).at(1), 'a new long password');
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('start-over-make')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(const ValueKey('start-over-make')));
+    for (var i = 0; i < 400 && find.byType(StartOverProgressScreen).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await settle(tester);
+    expect(find.byType(StartOverProgressScreen), findsOneWidget);
+    expect(find.textContaining('it goes on'), findsOneWidget);
+    expect(find.textContaining('Nothing has changed'), findsNothing);
+    expect(r.underway, isTrue);
+    r.dispose();
+    Recovery.instance = r = Recovery(phone.account);
   });
 
   testWidgets('while it goes on: each step ticked off as it is done', (tester) async {

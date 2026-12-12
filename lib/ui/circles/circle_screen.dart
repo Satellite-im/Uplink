@@ -24,6 +24,7 @@ import '../../voice/hangout.dart' show HangoutMessage;
 import '../../voice/voice.dart';
 import '../../kit/settings_kit.dart' show SettingsCallout;
 import '../common.dart';
+import '../watched.dart';
 import '../window_title.dart';
 import '../conversations.dart' show ConversationRow;
 import '../dialup/bevel.dart';
@@ -161,7 +162,8 @@ class CircleScreen extends StatelessWidget implements UsagePage {
     final circles = Circles.instance;
     final voice = Voice.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([circles, voice, openCircleSpaceSeed, FilesStore.instance, _musicShown]),
+      // All but what is written in the spaces and their being read, which the list in it follows by itself.
+      listenable: Listenable.merge([circles, voice.people, openCircleSpaceSeed, FilesStore.instance, _musicShown]),
       builder: (context, _) {
         final c = circles.bySeed(seed);
         final back = onBack ?? () => Navigator.of(context).maybePop();
@@ -170,10 +172,27 @@ class CircleScreen extends StatelessWidget implements UsagePage {
           return GhostPage(title: 'Circle', onBack: back, body: const Center(child: Tr('You left this circle.')));
         }
         // The window is named for the circle while its list is open (lib/ui/window_title.dart).
-        return WindowTitle(name: c.name, circle: true, child: CircleList(view: circleView(context, c, onBack: back)));
+        // One for each time this is drawn: every row is drawn again with it, and until the next only the rows of the
+        // spaces something was said in (CircleView.drawnFor).
+        final drawnFor = Object();
+        CircleView view(BuildContext context) => circleView(context, c, onBack: back, drawnFor: drawnFor);
+        return WindowTitle(
+          name: c.name,
+          circle: true,
+          child: CircleList(
+            view: view(context),
+            list: Watched(listenable: voice, of: () => [for (final s in c.spaces) ...spokenIn(c.channelOf(s))], builder: (context) => CircleSpaceList(view: view(context))),
+          ),
+        );
       },
     );
   }
+}
+
+/// What is said in [channel] as its row shows it: its counts, its newest message and its threads (CircleSpaceView.said).
+List<Object?> spokenIn(VoiceChannel channel) {
+  final voice = Voice.instance;
+  return [voice.unreadIn(channel), voice.mentionsIn(channel), voice.lastMessage(channel), for (final th in voice.threadsIn(channel)) ...[th.root, th.count, th.lastAt]];
 }
 
 /// What plays in the call this device is in, changing only as the song does: the music itself says where it is every
@@ -204,7 +223,7 @@ class _MusicShown extends ChangeNotifier {
 }
 
 /// [c] as its list draws it, as it stands now.
-CircleView circleView(BuildContext context, Circle c, {required VoidCallback onBack}) {
+CircleView circleView(BuildContext context, Circle c, {required VoidCallback onBack, Object? drawnFor}) {
   final circles = Circles.instance;
   final voice = Voice.instance;
   final wide = AppShell.wideOf(context);
@@ -254,6 +273,7 @@ CircleView circleView(BuildContext context, Circle c, {required VoidCallback onB
     wide: wide,
     canEdit: canEdit,
     online: circles.onlineIn(c),
+    drawnFor: drawnFor,
     onOpen: (s) => pressCircleSpace(context, s, wide: wide),
     onSpaceMenu: (s) => showCircleSpaceMenu(context, c, s),
     // A thread pressed (GMFB-102): asked of the space's chat, which opens it as it is drawn, then the space opened.

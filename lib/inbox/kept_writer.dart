@@ -32,6 +32,10 @@ class KeptWriter {
   DateTime? _since;
   Future<void> _last = Future<void>.value();
 
+  /// Waited for by a write that has begun, its data taken, before it reaches the file: a test's alone, to hold one under
+  /// way (the shared helper's writes too, account_helper.dart).
+  static Future<void> Function()? holdForTest;
+
   /// Something changed: written soon.
   void save() {
     final now = DateTime.now();
@@ -48,12 +52,13 @@ class KeptWriter {
     final path = file().path;
     final Object? data;
     try {
-      data = snapshot();
+      // Held by a test, it has a copy of its own, as the other isolate does.
+      data = holdForTest == null ? snapshot() : jsonDecode(jsonEncode(snapshot()));
     } catch (_) {
       return;
     }
     // One write after another: a later one never lands before an earlier.
-    _last = _last.then((_) => _elsewhere(path, data)).catchError((_) {
+    _last = _last.then((_) => holdForTest?.call()).then((_) => _elsewhere(path, data)).catchError((_) {
       // The other isolate could not be had (or the data not handed over): written here, as it always was.
       try {
         _put(path, data);

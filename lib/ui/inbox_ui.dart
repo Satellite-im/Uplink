@@ -1677,7 +1677,7 @@ List<Widget> _paneBody(BuildContext context, InboxNetwork n) {
     PaneSection(
       title: n.name,
       description: Text('Your ${n.name} chats among your texts in Messages, marked with its logo, read and answered here. They go between this device and ${n.name} only.'),
-      footer: n.error == null || n.state == InboxState.ready ? null : Text(n.error!),
+      footer: n.error == null || (n.state == InboxState.ready && !n.troubled) ? null : Text(n.error!),
       children: [
         // WhatsApp allows no other apps (Matt, 2026-11-17: "warn the user that it's unsupported by whatsapp").
         if (n is WhatsApp) SettingsCallout(child: Text(whatsAppWarning)),

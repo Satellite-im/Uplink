@@ -732,6 +732,29 @@ void main() {
       expect(opened.any((m) => jsonEncode(m).contains('after the ban')), isFalse);
     });
 
+    // What was said under a key since changed comes to a device only in another device's history, sealed under the
+    // newest: since 0aed7901 only the answerer's own words were taken from one, so the rest was lost to a member who
+    // came in after the change. Signed by their writers, they come again (Matt, 2026-12-11: "start on the per-message
+    // author signatures").
+    test('what was said under an older key reaches a member who comes in after the change, from another member\'s history, signed by its writer', () async {
+      final ownerSpace = await space(mine, owner, 'Owner'), hersSpace = await space(hers, maya, 'Maya');
+      expect(ownerSpace.send('said under the first key'), isTrue);
+      await _until(() => hersSpace.messages.any((m) => m.text == 'said under the first key'));
+      expect(await mine.rotateKey(mine.bySeed(c.seed)!), isTrue);
+      await _until(() => hers.keys!.current(c.seed) != null && his.keys!.current(c.seed) != null);
+      expect(his.keys!.current(c.seed)!.epoch, 1);
+      expect(ownerSpace.send('said under the second'), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      expect(hersSpace.send('and Maya\'s'), isTrue);
+      await _until(() => hersSpace.messages.length == 3 && hersSpace.messages.every((m) => m.handable));
+      expect([for (final m in hersSpace.messages) m.handable], [true, true, true]);
+      // The owner goes; Sam's device comes in, and Maya's is the one that answers it, under the newest key.
+      await ownerSpace.close();
+      final hisSpace = await space(his, sam, 'Sam');
+      await _until(() => hisSpace.messages.length == 3);
+      expect(hisSpace.messages.map((m) => (m.text, m.from)), [('said under the first key', owner.id), ('said under the second', owner.id), ('and Maya\'s', maya.id)]);
+    });
+
     // GMFB-26, step 1 of "Switching it on" (docs/FORWARD_SECRECY.md): every device takes part, none makes a key yet.
     test('a device that doesn\'t make keys changes nothing at a ban, and still takes and reads a key a device that does made', () async {
       final ownerSpace = await space(mine, owner, 'Owner'), hersSpace = await space(hers, maya, 'Maya');

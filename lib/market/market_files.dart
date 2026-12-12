@@ -25,9 +25,10 @@ import '../sms.dart';
 /// kept).
 typedef PickedPlugin = ({String name, Uint8List bytes, String? path});
 
-/// Where a plugin file can be chosen: Android's picker, a Mac's Open panel and Windows' Open dialog (GMFB-7: Windows
-/// had none, so a downloaded plugin file could not be loaded there).
-bool get canPickPluginFile => PlatformInfo.isAndroid || PlatformInfo.isMacOS || PlatformInfo.isWindows;
+/// Where a plugin file can be chosen: Android's picker, a Mac's Open panel, Windows' Open dialog (GMFB-7: Windows had
+/// none, so a downloaded plugin file could not be loaded there) and the desktop's own chooser on Linux
+/// (lib/desktop/linux_dialogs.dart; left out until CI ran the tests on Linux, 2026-12-11).
+bool get canPickPluginFile => PlatformInfo.isAndroid || PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux;
 
 /// A .uplinkplugin chosen with the device's own picker; null where none was.
 Future<PickedPlugin?> pickPluginFile() async {
@@ -47,7 +48,7 @@ Future<PickedPlugin?> pickPluginFile() async {
       }
     }
   }
-  if (PlatformInfo.isMacOS || PlatformInfo.isWindows) {
+  if (PlatformInfo.isMacOS || PlatformInfo.isWindows || PlatformInfo.isLinux) {
     final paths = await FilePlatform.pickPaths(most: 1);
     if (paths.isEmpty) return null;
     final path = paths.first;

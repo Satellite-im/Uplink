@@ -1147,7 +1147,7 @@ class Handles {
     final file = _file;
     try {
       if (file != null && file.existsSync()) {
-        final all = jsonDecode(file.readAsStringSync()) as Map;
+        final all = KeptWhole.read(file) as Map;
         _secret = (all['secret'] as String?) ?? '';
         // Verified numbers' hashes are kept under the phone key ([PhoneKey]; audit of 2026-12-11, L23): `pk` says this
         // file's are. One written before has them plain: read as they are, a copy of the file set aside for going

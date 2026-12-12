@@ -271,15 +271,22 @@ void main() {
       atB.clear();
       // Allowed again, an open goes.
       a.allow(b.nodeId!, {P2pChannel.packets});
-      final coming = _next(b);
       final ours = await a.open(b.nodeId!, P2pChannel.packets, hint: where);
-      final theirs = await coming;
-      atB.remove(theirs);
       final heard = _Heard(ours);
-      await theirs.add(Uint8List.fromList('allowed again'.codeUnits));
-      await _until(() => heard.frames.isNotEmpty, 'round $round: nothing came once allowed again');
+      // The open disallowed can still come to the other end now, before this one: it answers on each that comes.
+      final answered = <P2pStream>{};
+      await _until(() {
+        for (final s in atB.where(answered.add).toList()) {
+          unawaited(s.add(Uint8List.fromList('allowed again'.codeUnits)).catchError((Object _) {}));
+        }
+        return heard.frames.isNotEmpty;
+      }, 'round $round: nothing came once allowed again');
+      expect(String.fromCharCodes(heard.frames.single), 'allowed again', reason: 'round $round');
       await ours.close();
-      await theirs.close();
+      for (final s in answered) {
+        await s.close().catchError((Object _) {});
+      }
+      atB.removeWhere(answered.contains);
       await heard.sub.cancel();
     }
   }, skip: skip, timeout: patient);
