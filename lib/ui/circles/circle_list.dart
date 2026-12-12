@@ -660,7 +660,7 @@ class CircleSpaceTile extends StatelessWidget {
       key: ValueKey('circle-space-${space.seed}'),
       onPressed: onPress,
       onLongPress: onLongPress,
-      semanticLabel: [space.name, spaceKindTitle(space.kind), if (space.blend) 'blend', if (space.space.adminsOnly && !space.blend) 'admins only', if (space.unread > 0) '${space.unread} unread', ?sub].join(', '),
+      semanticLabel: [space.name, spaceKindTitle(space.kind), if (space.blend) 'blend', if (space.space.adminsOnly && !space.blend) 'admins only', if (space.space.webOpen) 'open to websites', if (space.unread > 0) '${space.unread} unread', ?sub].join(', '),
       builder: (context, state) => Container(
         // A size nearer the conversations' rows (Matt, 2026-11-18: "The spaces should be a bit larger in the sidebar they
         // feel small compared to the rest of the app"): a larger mark, name and line, and more room round them.
@@ -682,6 +682,11 @@ class CircleSpaceTile extends StatelessWidget {
                 if (space.space.adminsOnly && !space.blend) ...[
                   SizedBox(width: t.space(1) + 2),
                   AppIcon(Lucide.lock, key: ValueKey('circle-space-locked-${space.seed}'), size: 13, color: highlit ? d.onHighlight : t.color('app-ink-3'), wash: false),
+                ],
+                // Anyone on the web can read it and write in it (CircleSpace.web): shown to everyone.
+                if (space.space.webOpen) ...[
+                  SizedBox(width: t.space(1) + 2),
+                  AppIcon(Lucide.globe, key: ValueKey('circle-space-web-${space.seed}'), size: 13, color: highlit ? d.onHighlight : t.color('app-ink-3'), wash: false),
                 ],
               ]),
               if (sub != null && sub.isNotEmpty)

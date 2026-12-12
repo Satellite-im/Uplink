@@ -1217,7 +1217,7 @@ class SpaceSettingsPage extends StatelessWidget implements UsagePage {
       listenable: circles,
       builder: (context, _) {
         final c = circles.bySeed(seed);
-        final s = c?.space(spaceSeed);
+        final s = c == null ? null : circles.spaceNow(c, spaceSeed);
         if (c == null || s == null) return GhostPage(title: 'Space settings', body: const Center(child: Tr('This space is gone.')));
         final t = context.tokens;
         final rows = _spaceRows(context, c, s);
@@ -1263,6 +1263,15 @@ class SpaceSettingsPage extends StatelessWidget implements UsagePage {
             ],
             gap,
             PaneSection(key: const ValueKey('space-settings-chat'), title: 'Chat', children: [rows.slow, ?rows.readOnly]),
+            if (rows.web.isNotEmpty) ...[
+              gap,
+              PaneSection(
+                key: const ValueKey('space-settings-web'),
+                title: 'Website',
+                description: const Tr('Anyone with its link can read and write here without being in the circle. Turning this on starts a new chat, so nothing said before can be read there.'),
+                children: rows.web,
+              ),
+            ],
             gap,
             PaneSection(children: [
               SettingRow(
@@ -1274,7 +1283,7 @@ class SpaceSettingsPage extends StatelessWidget implements UsagePage {
                   context,
                   (_) => GhostPage(
                     title: 'Permissions',
-                    body: _SpacePermissions(key: ValueKey('space-perms-$spaceSeed'), circle: c, spaceSeed: spaceSeed, full: false, onGone: () => Navigator.of(context).maybePop()),
+                    body: _SpacePermissions(key: ValueKey('space-perms-${s.seed}'), circle: c, spaceSeed: s.seed, full: false, onGone: () => Navigator.of(context).maybePop()),
                   ),
                 ),
               ),
@@ -1290,7 +1299,7 @@ class SpaceSettingsPage extends StatelessWidget implements UsagePage {
 /// The rows that say what a space is and how it behaves, each where it fits the space's kind (null where it doesn't):
 /// its name, kind and heading; slow mode and read-only for its chat; and Admins only for its call. The circle's settings
 /// list them together on a space's page; a space's own settings (SpaceSettingsPage) group them by what they're for.
-({Widget name, Widget kind, Widget heading, Widget slow, Widget? readOnly, Widget? adminsOnly}) _spaceRows(BuildContext context, Circle c, CircleSpace s) {
+({Widget name, Widget kind, Widget heading, Widget slow, Widget? readOnly, Widget? adminsOnly, List<Widget> web}) _spaceRows(BuildContext context, Circle c, CircleSpace s) {
   final circles = Circles.instance;
   final m = c.manifest;
   final edit = circles.can(c, CirclePerm.spaces);
@@ -1373,6 +1382,44 @@ class SpaceSettingsPage extends StatelessWidget implements UsagePage {
               },
             ),
           ),
+    // Its chat on a web page with the SDK's chat (Matt, 2026-12-12; CircleSpace.web), and the link a page is given.
+    web: [
+      if (circles.webMay(c, s) || s.webOpen) ...[
+        SettingRow(
+          key: const ValueKey('space-web'),
+          icon: AppIcon(Lucide.globe, size: 18),
+          label: 'Open to websites',
+          hint: const Tr('Anyone on the web can read and write here'),
+          control: GlacierSwitch(
+            checked: s.webOpen,
+            disabled: !edit,
+            ariaLabel: 'Open to websites',
+            onCheckedChange: (on) {
+              Future<void> set() async {
+                final ok = await circles.setWeb(circles.bySeed(c.seed) ?? c, s.seed, on);
+                if (!ok && context.mounted) toast(context, 'Couldn\'t change ${s.name}', tone: GlacierToastTone.danger);
+              }
+
+              // Opened, it starts an empty chat (Circles.setWeb), so it is asked first.
+              if (!on) return unawaited(set());
+              showChoices(context, title: 'Open this space to websites? Its chat starts empty for everyone, and what was said here so far is gone from the circle.', choices: [
+                Choice('Open to websites', Lucide.globe, set),
+              ]);
+            },
+          ),
+        ),
+        if (s.webOpen)
+          SettingRow(
+            key: const ValueKey('space-web-link'),
+            icon: AppIcon(Lucide.link, size: 18),
+            label: 'Copy the link for a website',
+            onPress: () async {
+              await Clipboard.setData(ClipboardData(text: c.channelOf(s).link));
+              if (context.mounted) toast(context, 'Link copied.'.t, tone: GlacierToastTone.success);
+            },
+          ),
+      ],
+    ],
   );
 }
 
@@ -1401,7 +1448,7 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
     final circles = Circles.instance;
     final c = widget.circle;
     final m = c.manifest;
-    final s = c.space(widget.spaceSeed);
+    final s = circles.spaceNow(c, widget.spaceSeed);
     if (s == null) return const Center(child: Tr('This space is gone.'));
     final edit = circles.can(c, CirclePerm.spaces);
     final roles = m.roles;
@@ -1427,6 +1474,7 @@ class _SpacePermissionsState extends State<_SpacePermissions> {
         rows.slow,
         ?rows.readOnly,
         ?rows.adminsOnly,
+        ...rows.web,
       ]),
       gap,
       // Shared with other circles, or to be (Matt, 2026-11-29: blends; lib/circles/blend.dart).

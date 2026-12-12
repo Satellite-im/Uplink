@@ -3351,5 +3351,14 @@
   "w1d9d6f63": "Relay menjawab bahwa tidak ada yang disimpan untuk akun Anda, padahal perangkat ini pernah melihatnya tersimpan di sana. Sampai kembali, plugin dan sesi masuk di perangkat ini tidak disinkronkan ke perangkat Anda yang lain.",
   "w09dbb8fd": "Hapus {name} dari akun Anda? Jika hilang atau dicuri, atau Anda tidak memercayainya, menghapusnya saja tidak cukup: mulai lagi juga dengan kunci baru.",
   "w4e4ddb2f": "Hilang atau dicuri, atau perangkat yang tidak Anda percayai? Menghapusnya saja tidak cukup: siapa pun yang memegangnya mungkin sudah menyalin kunci Anda. Mulai lagi juga dengan kunci baru, di Setelan › Keamanan.",
-  "wc214f319": "perangkat ini"
+  "wc214f319": "perangkat ini",
+  "w6917f15b": "File {ending} dapat menjalankan program, jadi tidak dibuka dari sini. Buka sendiri hanya jika kamu memercayai pengirimnya.",
+  "w3013116a": "Situs web",
+  "wd4666d84": "Terbuka untuk situs web",
+  "wd932754f": "Siapa pun di web bisa membaca dan menulis di sini",
+  "w1fde9678": "Salin tautan untuk situs web",
+  "w976ad61e": "Siapa pun yang punya tautannya bisa membaca dan menulis di sini tanpa berada di lingkaran. Menyalakannya memulai obrolan baru, jadi yang dikatakan sebelumnya tidak bisa dibaca di sana.",
+  "wd4de33f1": "Obrolan ini ada di situs web. Siapa pun bisa membaca yang Anda tulis di sini dan membalas.",
+  "w1cf918f7": "Buka ruang ini untuk situs web? Obrolannya dimulai kosong untuk semua orang, dan yang dikatakan di sini sejauh ini hilang dari lingkaran.",
+  "w680dfda3": "Dari situs web"
 }

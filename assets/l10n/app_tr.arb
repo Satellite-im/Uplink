@@ -3351,5 +3351,14 @@
   "w1d9d6f63": "Bu cihaz orada saklandığını görmüş olsa da, hesabınız için hiçbir şey saklanmadığını yanıtlıyor. Geri gelene kadar bu cihazdaki eklentiler ve oturumlar diğer cihazlarınızla eşitlenmez.",
   "w09dbb8fd": "{name} hesabınızdan kaldırılsın mı? Kaybolduysa, çalındıysa ya da ona güvenmiyorsanız kaldırmak yetmez: ayrıca yeni anahtarlarla baştan başlayın.",
   "w4e4ddb2f": "Kayıp, çalıntı ya da güvenmediğiniz bir cihaz mı? Kaldırmak yetmez: cihaz kimdeyse anahtarlarınızı kopyalamış olabilir. Ayrıca Ayarlar › Güvenlik bölümünden yeni anahtarlarla baştan başlayın.",
-  "wc214f319": "bu cihaz"
+  "wc214f319": "bu cihaz",
+  "w6917f15b": "{ending} dosyası bir program çalıştırabilir, bu yüzden buradan açılmaz. Yalnızca gönderene güveniyorsan kendin aç.",
+  "w3013116a": "Web sitesi",
+  "wd4666d84": "Web sitelerine açık",
+  "wd932754f": "Web'deki herkes burada okuyup yazabilir",
+  "w1fde9678": "Web sitesi için bağlantıyı kopyala",
+  "w976ad61e": "Bağlantıya sahip herkes çevrede olmadan burada okuyup yazabilir. Bunu açmak yeni bir sohbet başlatır; bu yüzden daha önce söylenen hiçbir şey orada okunamaz.",
+  "wd4de33f1": "Bu sohbet bir web sitesinde. Burada yazdıklarınızı herkes okuyabilir ve yanıtlayabilir.",
+  "w1cf918f7": "Bu alan web sitelerine açılsın mı? Sohbeti herkes için boş başlar ve burada şimdiye kadar söylenenler çevreden silinir.",
+  "w680dfda3": "Web sitesinden"
 }

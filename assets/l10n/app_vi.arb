@@ -3351,5 +3351,13 @@
   "w1d9d6f63": "Nó trả lời rằng không có gì được lưu cho tài khoản của bạn, dù thiết bị này từng thấy dữ liệu được lưu ở đó. Cho đến khi có lại, plugin và các lượt đăng nhập trên thiết bị này không được đồng bộ sang các thiết bị khác của bạn.",
   "w09dbb8fd": "Gỡ {name} khỏi tài khoản của bạn? Nếu thiết bị bị mất hoặc bị trộm, hoặc bạn không tin nó, thì gỡ thôi là chưa đủ: hãy bắt đầu lại với khóa mới nữa.",
   "w4e4ddb2f": "Bị mất hoặc bị trộm, hoặc là thiết bị bạn không tin? Gỡ thôi là chưa đủ: người đang giữ nó có thể đã sao chép khóa của bạn. Hãy bắt đầu lại với khóa mới nữa, trong Cài đặt › Bảo mật.",
-  "wc214f319": "thiết bị này"
+  "wc214f319": "thiết bị này",
+  "w3013116a": "Trang web",
+  "wd4666d84": "Mở cho trang web",
+  "wd932754f": "Bất kỳ ai trên web đều có thể đọc và viết ở đây",
+  "w1fde9678": "Sao chép liên kết cho trang web",
+  "w976ad61e": "Bất kỳ ai có liên kết đều có thể đọc và viết ở đây mà không cần ở trong vòng kết nối. Bật tùy chọn này sẽ bắt đầu cuộc trò chuyện mới, nên không thể đọc ở đó những gì đã nói trước đây.",
+  "wd4de33f1": "Cuộc trò chuyện này nằm trên một trang web. Bất kỳ ai cũng có thể đọc những gì bạn viết ở đây và trả lời.",
+  "w1cf918f7": "Mở không gian này cho trang web? Cuộc trò chuyện sẽ bắt đầu trống với mọi người, và những gì đã nói ở đây cho đến nay sẽ biến mất khỏi vòng kết nối.",
+  "w680dfda3": "Từ trang web"
 }

@@ -388,6 +388,8 @@ class ClaudeHost extends ChangeNotifier {
       // Answered already, by this install before it was started again.
       if (room.messages.any((x) => x.reply?.id == m.id && ClaudeCircle.isAnswer(x, room.channel))) continue;
       _answered.add(m.id);
+      // A website's visitor: the circle's permissions aren't theirs, nor its owner's to pay for.
+      if (!room.fromCircle(m)) continue;
       unawaited(_answer(room, c, m));
     }
   }
@@ -437,11 +439,14 @@ class ClaudeHost extends ChangeNotifier {
       }
       as = await speaker.roomFor(room.channel);
     } catch (_) {}
+    // A question that is the circle's alone, in a space open to websites, is answered so, every piece of it.
+    final own = room.circleOnly(m);
+    if (own) as?.keepForCircle(m.id);
     for (final (i, part) in pieces(words).indexed) {
       (as ?? room).sendWith(
         text: part,
         note: PluginChatNote(ClaudeCircle.pluginId, 'answer', {'q': m.id}),
-        reply: i == 0 ? SpaceReply.of(m) : null,
+        reply: i == 0 || own ? SpaceReply.of(m) : null,
         // In a thread, never a run of messages in the chat: the question's own, or one started on it.
         thread: m.thread ?? m.id,
         byName: claudeName,
@@ -461,7 +466,9 @@ class ClaudeHost extends ChangeNotifier {
     final asker = m.name.trim().isEmpty ? 'Someone' : m.name.trim();
     final lines = historyFor(room, m);
     final question = ClaudeCircle.question(m, id: ClaudeCircle.idOf(c));
-    final tools = (toolsFor ?? _notionTools)(room, c, m);
+    // What is said in a space open to websites anyone may read, and anyone may have written what Claude is given: the
+    // circle's Notion stays out of it.
+    final tools = room.channel.webOpen ? null : (toolsFor ?? _notionTools)(room, c, m);
     final messages = <Map<String, Object?>>[
       {
         'role': 'user',
@@ -545,7 +552,7 @@ class ClaudeHost extends ChangeNotifier {
   /// "[when] Who: words", as many of the newest as [historyMost] holds.
   static List<String> historyFor(HangoutRoom room, HangoutMessage m) {
     final asked = {for (final x in room.messages) if (x.thread == null && ClaudeCircle.asks(x)) x.id};
-    final before = [for (final x in room.messages) if (x.at <= m.at && x.id != m.id && (x.thread == null || x.thread == m.thread || asked.contains(x.thread))) x];
+    final before = [for (final x in room.messages) if (x.at <= m.at && x.id != m.id && (!room.circleOnly(x) || room.circleOnly(m)) && (x.thread == null || x.thread == m.thread || asked.contains(x.thread))) x];
     String two(int n) => n.toString().padLeft(2, '0');
     final out = <String>[];
     var size = 0;

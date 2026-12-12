@@ -769,6 +769,51 @@ class Circles extends ChangeNotifier {
     return _publish(c, (m) => m.next(spaces: [for (final s in m.spaces) s.seed == seed ? s.copyWith(extra: {...s.extra}..remove('adm')..addAll({if (on) 'adm': true})) : s]));
   }
 
+  /// The seeds of spaces opened to websites here since the app started, and those they got ([setWeb]).
+  final Map<String, String> _reseeded = {};
+
+  /// The space of [c] with [seed], or the one it became as it was opened to websites: for a page about it left open.
+  CircleSpace? spaceNow(Circle c, String seed) {
+    final s = c.space(seed), next = _reseeded[seed];
+    return s == null && next != null ? spaceNow(c, next) : s;
+  }
+
+  /// Whether [space] of [c] may be opened to websites: never in a circle that asks for payment.
+  bool webMay(Circle c, CircleSpace space) => space.webMay && c.manifest.extra['pay'] == null;
+
+  /// Opens [seed]'s chat in [c] to websites ([on]; CircleSpace.web), or closes it to the circle again.
+  ///
+  /// Opened, it gets a new seed: the old one gives the chat's room and key, and the relay keeps a month of what was said
+  /// there, so a link with it would have handed that over (the SDK audit's review, 2026-12-12). So its chat starts empty,
+  /// and a link from an earlier opening opens nothing. Closed, it keeps its chat, sealed as the circle's from then on.
+  ///
+  /// The circle gets a key of its own first, where it never had one: an app from before this seals a space's words under
+  /// the circle's key where there is one, and otherwise under the space's alone, which the link gives.
+  Future<bool> setWeb(Circle c, String seed, bool on) async {
+    final space = c.space(seed);
+    if (space == null || !can(c, CirclePerm.spaces) || (on && !webMay(c, space))) return false;
+    if (on == space.webOpen) return true;
+    if (!on) return _publish(c, (m) => m.next(spaces: [for (final s in m.spaces) s.seed == seed ? s.copyWith(extra: {...s.extra, 'web': 0}) : s]));
+    final k = keys;
+    if (k == null || (k.known(c.seed) == 0 && !await rotateKey(bySeed(c.seed) ?? c))) return false;
+    final fresh = NetCrypto.hex(NetCrypto.randomBytes(32)), now = DateTime.now().millisecondsSinceEpoch;
+    // Whatever else of the circle's names the space (its permissions, the welcome, where newcomers are greeted) follows.
+    Object? moved(Object? j) => switch (j) {
+          String() => j == seed ? fresh : j,
+          List() => [for (final x in j) moved(x)],
+          Map() => {for (final e in j.entries) e.key == seed ? fresh : '${e.key}': moved(e.value)},
+          _ => j,
+        };
+    final ok = await _publish(
+        c,
+        (m) => m.next(
+              spaces: [for (final s in m.spaces) s.seed == seed ? CircleSpace(seed: fresh, name: s.name, kind: s.kind, order: s.order, section: s.section, extra: {...s.extra, 'web': now}) : s],
+              extra: {for (final e in m.extra.entries) e.key: moved(e.value)},
+            ));
+    if (ok) _reseeded[seed] = fresh;
+    return ok;
+  }
+
   /// What [space]'s admins-only call is joined with on the relay (VoiceSession.adminsOnly): the room's base, the owner's
   /// key and the circle's signed admin list; null for any other call.
   Map<String, Object?>? adminsOnlyJoinFor(VoiceChannel space) {

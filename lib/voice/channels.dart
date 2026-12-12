@@ -689,7 +689,7 @@ class Voice extends ChangeNotifier {
       // A circle's space made another kind (or renamed): its room, held already, follows, so its roles and its
       // call match what it now is (HangoutRoom.updateChannel).
       final held = _hangouts[c.seed];
-      if (held != null && (held.channel.kind != c.kind || held.channel.name != c.name || held.channel.blend != c.blend || held.channel.owner != c.owner)) held.updateChannel(c);
+      if (held != null && (held.channel.kind != c.kind || held.channel.name != c.name || held.channel.blend != c.blend || held.channel.owner != c.owner || held.channel.web != c.web)) held.updateChannel(c);
       if (!_listening.add(c.seed)) continue;
       // A space first listened to starts read: what was said in it before is not news.
       if (!_readAt.containsKey(c.seed)) {
@@ -1041,6 +1041,10 @@ class Voice extends ChangeNotifier {
       };
       room.moderates = (id) => Circles.instance.moderatesIn(room.channel, id);
       Circles.instance.addListener(room.automodChanged);
+      // Open to websites: the circle's bans and rules said in the space too, in the signed words a page reads.
+      Circles.instance.addListener(() {
+        if (identical(_hangouts[c.seed], room)) _mirrorToWeb(room);
+      });
     }
     // A moderator's model, where they chose one: a second look at what is held (lib/automod/automod_ai.dart).
     AutomodAssistant.instance.watch(room);
@@ -1049,7 +1053,11 @@ class Voice extends ChangeNotifier {
     Circles.instance.wirePaidPosts(room);
     // A blend's words, key, tag and moderators (lib/circles/blends.dart).
     Circles.instance.blends.wire(room);
-    room.onOpened = () => Circles.instance.blends.opened(room);
+    room.onOpened = () {
+      Circles.instance.blends.opened(room);
+      _mirrorToWeb(room);
+    };
+    room.onMirror = () => _mirrorToWeb(room);
     unawaited(room.setReadOnly(Circles.instance.readOnlyRoomFor(c)));
     // Someone mentioning this device: its notification (lib/voice/mention_alerts.dart).
     room.onFresh = (fresh) {
@@ -1065,6 +1073,20 @@ class Voice extends ChangeNotifier {
     room.addListener(_roomSaid);
     room.shape.addListener(_people.say);
     return _hangouts[c.seed] = room;
+  }
+
+  void _mirrorToWeb(HangoutRoom room) {
+    if (!room.channel.webOpen) return;
+    final m = Circles.instance.circleOf(room.channel)?.manifest;
+    if (m == null) return;
+    final admins = {for (final id in m.adminGrants.keys) if (m.granted(id) && !m.removed.contains(id)) id};
+    unawaited(room.mirrorToWeb(
+      admins: {for (final id in admins) if (m.permsOf(id).contains(CirclePerm.circle)) id},
+      moderators: {for (final id in admins) if (!m.permsOf(id).contains(CirclePerm.circle)) id},
+      removed: m.removed,
+      changedBy: m.by ?? '',
+      rules: AutomodRules.fromJson(m.extra['am']),
+    ));
   }
 
   /// The hangout open in the conversation's place (the pane) while not in its call: VoiceScreen shows it (Matt,

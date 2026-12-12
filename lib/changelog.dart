@@ -25,6 +25,9 @@ class ReleaseNotes {
 
 /// Every release's entry, the newest first.
 const List<ReleaseNotes> changelog = [
+  ReleaseNotes('0.13.65', '2026-12-12', [
+    'A circle\'s space on your website: open a texting space to websites in its settings, and people can read and write there from your page. The rest of the circle stays private. It is off until you turn it on.',
+  ]),
   ReleaseNotes('0.13.64', '2026-12-12', [
     'Removed means removed: a device taken off your account loses its keys, its copy of your wallet\'s key and My files at once. For one that was lost or stolen, Uplink also tells you to start over with new keys.',
     'Starting over, even if interrupted: if the connection drops or Uplink closes while you change to new keys, it carries on by itself and shows how far it has got.',

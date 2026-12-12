@@ -3351,5 +3351,13 @@
   "w1d9d6f63": "Responde que no guarda nada de tu cuenta, aunque este dispositivo lo ha visto guardado allí. Hasta que vuelva, los plugins y los inicios de sesión de este dispositivo no se sincronizan con tus otros dispositivos.",
   "w09dbb8fd": "¿Quitar {name} de tu cuenta? Si se perdió o lo robaron, o no te fías de él, quitarlo no basta: empieza también de nuevo con claves nuevas.",
   "w4e4ddb2f": "¿Perdido o robado, o un dispositivo del que no te fías? Quitarlo no basta: quien lo tenga puede haber copiado tus claves. Empieza también de nuevo con claves nuevas, en Ajustes › Seguridad.",
-  "wc214f319": "este dispositivo"
+  "wc214f319": "este dispositivo",
+  "w3013116a": "Sitio web",
+  "wd4666d84": "Abierto a sitios web",
+  "wd932754f": "Cualquiera en la web puede leer y escribir aquí",
+  "w1fde9678": "Copiar el enlace para un sitio web",
+  "w976ad61e": "Cualquiera que tenga el enlace puede leer y escribir aquí sin estar en el círculo. Al activarlo empieza un chat nuevo, así que allí no se puede leer nada de lo dicho antes.",
+  "wd4de33f1": "Este chat está en un sitio web. Cualquiera puede leer lo que escribes aquí y responder.",
+  "w1cf918f7": "¿Abrir este espacio a sitios web? Su chat empieza vacío para todos, y lo dicho aquí hasta ahora desaparece del círculo.",
+  "w680dfda3": "Desde el sitio web"
 }

@@ -1,0 +1,147 @@
+{
+ "about": "uplink-sdk vectors/core.json, rosters_v2: PROTOCOL.md, Rosters, form 2: believed in `room` (the space of `owner`) and in no other",
+ "owner": "020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed",
+ "room": "a4e2d501b9ad2cadee192643d1971343",
+ "rosters": [
+  {
+   "json": {
+    "o": "020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed",
+    "v": 1,
+    "roles": [
+     {
+      "id": "admin",
+      "n": "Admin",
+      "p": [
+       "speak",
+       "video",
+       "chat",
+       "invite",
+       "muteOthers",
+       "removeMembers",
+       "ban",
+       "manageMessages"
+      ],
+      "r": 30
+     },
+     {
+      "id": "moderator",
+      "n": "Moderator",
+      "p": [
+       "speak",
+       "video",
+       "chat",
+       "invite",
+       "muteOthers",
+       "removeMembers",
+       "manageMessages"
+      ],
+      "r": 20
+     },
+     {
+      "id": "member",
+      "n": "Member",
+      "p": [
+       "speak",
+       "video",
+       "chat",
+       "invite"
+      ],
+      "r": 10
+     }
+    ],
+    "a": {
+     "52f50667e2ca598ce63152e112e1de9a": "admin"
+    },
+    "g": {
+     "52f50667e2ca598ce63152e112e1de9a": "6d19c744203b63b7bf7f8de984866c345798c4a1ea0361b5b6997cf004b09f5a070b8541fd7638a6b3be69f2358e997df28c143393ba6268d058ca274eed9de8"
+    },
+    "b": [
+     "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+    ],
+    "m": [],
+    "n": "member",
+    "rm": "a4e2d501b9ad2cadee192643d1971343",
+    "sv": 2,
+    "e": 1,
+    "es": "c96522e8863d956a84b549837c3bceb821f43d7caff42baa94848201b3dd14d9543e7a0eab63c341b59e413c506609a404bf2875e9b72204418d051154d6cdbc",
+    "by": "bc609618bfe80ad8dfcc8e15df6c07c0",
+    "k": "020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed",
+    "s": "7d99d067ba10fb4bc40b7fecadb32c650d87910537dc1b08c200d6e60a4356c4e1bb6a1b27d83297e3c80e9f3a1cd157d5917baa2e0a6491b71aef59581c73b5"
+   },
+   "signed": "ghost-hangout roster v2|{\"o\":\"020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed\",\"v\":1,\"roles\":[{\"id\":\"admin\",\"n\":\"Admin\",\"p\":[\"speak\",\"video\",\"chat\",\"invite\",\"muteOthers\",\"removeMembers\",\"ban\",\"manageMessages\"],\"r\":30},{\"id\":\"moderator\",\"n\":\"Moderator\",\"p\":[\"speak\",\"video\",\"chat\",\"invite\",\"muteOthers\",\"removeMembers\",\"manageMessages\"],\"r\":20},{\"id\":\"member\",\"n\":\"Member\",\"p\":[\"speak\",\"video\",\"chat\",\"invite\"],\"r\":10}],\"a\":{\"52f50667e2ca598ce63152e112e1de9a\":\"admin\"},\"g\":{\"52f50667e2ca598ce63152e112e1de9a\":\"6d19c744203b63b7bf7f8de984866c345798c4a1ea0361b5b6997cf004b09f5a070b8541fd7638a6b3be69f2358e997df28c143393ba6268d058ca274eed9de8\"},\"b\":[\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"],\"m\":[],\"n\":\"member\",\"rm\":\"a4e2d501b9ad2cadee192643d1971343\",\"sv\":2,\"e\":1,\"es\":\"c96522e8863d956a84b549837c3bceb821f43d7caff42baa94848201b3dd14d9543e7a0eab63c341b59e413c506609a404bf2875e9b72204418d051154d6cdbc\",\"by\":\"bc609618bfe80ad8dfcc8e15df6c07c0\",\"k\":\"020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed\"}",
+   "epoch": 1,
+   "version": 1
+  },
+  {
+   "json": {
+    "o": "020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed",
+    "v": 2,
+    "roles": [
+     {
+      "id": "admin",
+      "n": "Admin",
+      "p": [
+       "speak",
+       "video",
+       "chat",
+       "invite",
+       "muteOthers",
+       "removeMembers",
+       "ban",
+       "manageMessages"
+      ],
+      "r": 30
+     },
+     {
+      "id": "moderator",
+      "n": "Moderator",
+      "p": [
+       "speak",
+       "video",
+       "chat",
+       "invite",
+       "muteOthers",
+       "removeMembers",
+       "manageMessages"
+      ],
+      "r": 20
+     },
+     {
+      "id": "member",
+      "n": "Member",
+      "p": [
+       "speak",
+       "video",
+       "chat",
+       "invite"
+      ],
+      "r": 10
+     }
+    ],
+    "a": {
+     "52f50667e2ca598ce63152e112e1de9a": "admin"
+    },
+    "g": {
+     "52f50667e2ca598ce63152e112e1de9a": "6d19c744203b63b7bf7f8de984866c345798c4a1ea0361b5b6997cf004b09f5a070b8541fd7638a6b3be69f2358e997df28c143393ba6268d058ca274eed9de8"
+    },
+    "b": [
+     "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+    ],
+    "m": [
+     "efefefefefefefefefefefefefefefef"
+    ],
+    "n": "member",
+    "rm": "a4e2d501b9ad2cadee192643d1971343",
+    "sv": 2,
+    "e": 1,
+    "es": "c96522e8863d956a84b549837c3bceb821f43d7caff42baa94848201b3dd14d9543e7a0eab63c341b59e413c506609a404bf2875e9b72204418d051154d6cdbc",
+    "by": "52f50667e2ca598ce63152e112e1de9a",
+    "k": "03d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf3",
+    "s": "c6063047842e67abd16e0b02468408c70222d614ad97922ab2e9f4698b8fac5a712695b879fd73dae744b832dea66ef68cafeb15a009d654fde0b2f00e84b400"
+   },
+   "signed": "ghost-hangout roster v2|{\"o\":\"020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed\",\"v\":2,\"roles\":[{\"id\":\"admin\",\"n\":\"Admin\",\"p\":[\"speak\",\"video\",\"chat\",\"invite\",\"muteOthers\",\"removeMembers\",\"ban\",\"manageMessages\"],\"r\":30},{\"id\":\"moderator\",\"n\":\"Moderator\",\"p\":[\"speak\",\"video\",\"chat\",\"invite\",\"muteOthers\",\"removeMembers\",\"manageMessages\"],\"r\":20},{\"id\":\"member\",\"n\":\"Member\",\"p\":[\"speak\",\"video\",\"chat\",\"invite\"],\"r\":10}],\"a\":{\"52f50667e2ca598ce63152e112e1de9a\":\"admin\"},\"g\":{\"52f50667e2ca598ce63152e112e1de9a\":\"6d19c744203b63b7bf7f8de984866c345798c4a1ea0361b5b6997cf004b09f5a070b8541fd7638a6b3be69f2358e997df28c143393ba6268d058ca274eed9de8\"},\"b\":[\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"],\"m\":[\"efefefefefefefefefefefefefefefef\"],\"n\":\"member\",\"rm\":\"a4e2d501b9ad2cadee192643d1971343\",\"sv\":2,\"e\":1,\"es\":\"c96522e8863d956a84b549837c3bceb821f43d7caff42baa94848201b3dd14d9543e7a0eab63c341b59e413c506609a404bf2875e9b72204418d051154d6cdbc\",\"by\":\"52f50667e2ca598ce63152e112e1de9a\",\"k\":\"03d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf3\"}",
+   "epoch": 1,
+   "version": 2
+  }
+ ]
+}

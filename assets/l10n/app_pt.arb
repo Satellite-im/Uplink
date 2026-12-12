@@ -3351,5 +3351,14 @@
   "w1d9d6f63": "Ela responde que nada está guardado para sua conta, embora este dispositivo já tenha visto isso guardado lá. Até que volte, os plugins e os logins deste dispositivo não são sincronizados com seus outros dispositivos.",
   "w09dbb8fd": "Remover {name} da sua conta? Se foi perdido ou roubado, ou se você não confia nele, remover não basta: recomece também com novas chaves.",
   "w4e4ddb2f": "Perdido ou roubado, ou um dispositivo em que você não confia? Remover não basta: quem está com ele pode ter copiado suas chaves. Recomece também com novas chaves, em Configurações › Segurança.",
-  "wc214f319": "este dispositivo"
+  "wc214f319": "este dispositivo",
+  "w6917f15b": "Um arquivo {ending} pode executar um programa, por isso não é aberto daqui. Abra você mesmo apenas se confiar em quem o enviou.",
+  "w3013116a": "Site",
+  "wd4666d84": "Aberto a sites",
+  "wd932754f": "Qualquer pessoa na web pode ler e escrever aqui",
+  "w1fde9678": "Copiar o link para um site",
+  "w976ad61e": "Qualquer pessoa com o link pode ler e escrever aqui sem estar no círculo. Ativar isto começa uma conversa nova, então nada do que foi dito antes pode ser lido lá.",
+  "wd4de33f1": "Esta conversa está em um site. Qualquer pessoa pode ler o que você escreve aqui e responder.",
+  "w1cf918f7": "Abrir este espaço a sites? A conversa começa vazia para todos, e o que foi dito aqui até agora some do círculo.",
+  "w680dfda3": "Do site"
 }

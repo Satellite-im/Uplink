@@ -3351,5 +3351,13 @@
   "w1d9d6f63": "Il répond que rien n'est conservé pour votre compte, alors que cet appareil l'y a vu conservé. Tant que ce n'est pas revenu, les plugins et les connexions de cet appareil ne sont pas synchronisés avec vos autres appareils.",
   "w09dbb8fd": "Retirer {name} de votre compte ? S'il a été perdu ou volé, ou si vous ne lui faites pas confiance, le retirer ne suffit pas : recommencez aussi avec de nouvelles clés.",
   "w4e4ddb2f": "Perdu ou volé, ou un appareil auquel vous ne faites pas confiance ? Le retirer ne suffit pas : la personne qui l'a peut avoir copié vos clés. Recommencez aussi avec de nouvelles clés, dans Réglages › Sécurité.",
-  "wc214f319": "cet appareil"
+  "wc214f319": "cet appareil",
+  "w3013116a": "Site web",
+  "wd4666d84": "Ouvert aux sites web",
+  "wd932754f": "Tout le monde sur le web peut lire et écrire ici",
+  "w1fde9678": "Copier le lien pour un site web",
+  "w976ad61e": "Toute personne ayant le lien peut lire et écrire ici sans être dans le cercle. L’activer ouvre une nouvelle discussion : rien de ce qui a été dit avant ne peut y être lu.",
+  "wd4de33f1": "Cette discussion est sur un site web. Tout le monde peut lire ce que vous écrivez ici et y répondre.",
+  "w1cf918f7": "Ouvrir cet espace aux sites web ? Sa discussion repart de zéro pour tout le monde, et ce qui a été dit ici jusqu’à présent disparaît du cercle.",
+  "w680dfda3": "Depuis le site web"
 }

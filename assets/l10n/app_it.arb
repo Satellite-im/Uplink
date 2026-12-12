@@ -3351,5 +3351,13 @@
   "w1d9d6f63": "Risponde che non conserva nulla per il tuo account, anche se questo dispositivo lo ha visto conservato lì. Finché non torna, i plugin e gli accessi di questo dispositivo non vengono sincronizzati con gli altri tuoi dispositivi.",
   "w09dbb8fd": "Rimuovere {name} dal tuo account? Se è stato perso o rubato, o non ti fidi, rimuoverlo non basta: ricomincia anche con nuove chiavi.",
   "w4e4ddb2f": "Perso o rubato, o un dispositivo di cui non ti fidi? Rimuoverlo non basta: chi lo ha potrebbe aver copiato le tue chiavi. Ricomincia anche con nuove chiavi, in Impostazioni › Sicurezza.",
-  "wc214f319": "questo dispositivo"
+  "wc214f319": "questo dispositivo",
+  "w3013116a": "Sito web",
+  "wd4666d84": "Aperto ai siti web",
+  "wd932754f": "Chiunque sul web può leggere e scrivere qui",
+  "w1fde9678": "Copia il link per un sito web",
+  "w976ad61e": "Chiunque abbia il link può leggere e scrivere qui senza essere nella cerchia. Attivandolo inizia una nuova chat, quindi lì non si può leggere nulla di quanto detto prima.",
+  "wd4de33f1": "Questa chat è su un sito web. Chiunque può leggere ciò che scrivi qui e rispondere.",
+  "w1cf918f7": "Aprire questo spazio ai siti web? La chat riparte vuota per tutti e ciò che è stato detto qui finora sparisce dalla cerchia.",
+  "w680dfda3": "Dal sito web"
 }

@@ -37,6 +37,11 @@ github.com/InfamousVague/ghost-gmessages-sidecar).
 
 ## What it does
 
+- **Uplink 0.13.65** (2026-12-12). Matt: "I want to use the one in the alpha testers circle on the website", and
+  "release first". Carries one thing: a circle's texting space can be opened to websites, for the SDK's chat on a page
+  (08ab8f45), off by default. A page's words and those written for them go under the space's own key, everything else there
+  under the circle's. Not tried before it went out: a phone, a Windows or a Linux computer.
+
 - **Uplink 0.13.64** (2026-12-12). Matt: "Yes to all", of what the second audit left, and "Yes, release it". Carries: a
   device taken off the account letting go of its keys, its wallet and My files at once (c220bd05 to 46fe0b12), the
   sentence for a lost one and starting over that survives being stopped part way (3fada16e, dfb6ae8f, 53f20d56); a video

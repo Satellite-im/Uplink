@@ -12,6 +12,7 @@ import 'package:ghost_messaging/looks.dart';
 import 'package:ghost_messaging/main.dart' show InkOverrides, ghostTypography;
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/hub_carrier.dart';
+import 'package:ghost_messaging/ui/hangout_screen.dart';
 import 'package:ghost_messaging/ui/circles/circle_list.dart';
 import 'package:ghost_messaging/ui/circles/circle_screen.dart' show showCircleSpaceMenu;
 import 'package:ghost_messaging/ui/circles/circle_settings.dart';
@@ -351,6 +352,37 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('space-settings-perms')));
       expect(find.byKey(const ValueKey('space-perm-role-@')), findsOneWidget);
       expect(find.byKey(const ValueKey('space-rename')), findsNothing, reason: 'its permissions alone there');
+      expect(tester.takeException(), isNull);
+    });
+
+    // Matt, 2026-12-12: "a real space linked to the alpha testers circle through the SDK ... users should be able to pick
+    // a username and chat from the website".
+    testWidgets('the owner opens a text space to websites from its settings, asked first, and copies its link there; its chat says so to everyone', (tester) async {
+      keys();
+      final h = await SpaceHarness.load(tester);
+      sheet = (await tester.runAsync(() => loadTokenSheet(more: const ['assets/css/ink.css', 'assets/css/app.css'])))!;
+      installSettingsStyles(sheet);
+      final c = await join(tester, owner);
+      // Opening one gives the circle a key of its own first.
+      Circles.instance.keys = CircleKeys.fresh();
+      addTearDown(() => Circles.instance.keys = null);
+      CircleSpace? web() => Circles.instance.bySeed(c.seed)!.spaces.where((s) => s.webOpen).firstOrNull;
+      await pump(tester, SpaceSettingsPage(seed: c.seed, spaceSeed: general.seed), size: const Size(412, 860), key: 'web');
+      final toggle = find.descendant(of: find.byKey(const ValueKey('space-web')), matching: find.byType(GlacierSwitch));
+      expect(find.byKey(const ValueKey('space-web-link')), findsNothing);
+      await tap(tester, toggle);
+      expect(web(), isNull, reason: 'asked first: what was said there goes');
+      await tap(tester, find.text('Open to websites').last);
+      await until(tester, () => web() != null);
+      await settle(tester);
+      expect(web()!.name, general.name);
+      expect(web()!.seed, isNot(general.seed));
+      expect(find.byKey(const ValueKey('space-web-link')), findsOneWidget, reason: 'the page stays on the space, whose seed is new');
+      if (autoUpdateGoldenFiles) await h.again(tester, 'space-settings-web');
+      final now = Circles.instance.bySeed(c.seed)!;
+      await pump(tester, HangoutScreen(channel: now.channelOf(web()!)), size: const Size(412, 860), key: 'web-chat');
+      expect(find.byKey(const ValueKey('space-web-notice')), findsOneWidget);
+      if (autoUpdateGoldenFiles) await h.again(tester, 'space-web-chat');
       expect(tester.takeException(), isNull);
     });
 

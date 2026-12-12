@@ -3351,5 +3351,13 @@
   "w1d9d6f63": "Odpowiada, że nic nie jest przechowywane dla twojego konta, choć to urządzenie widziało to tam przechowywane. Dopóki to nie wróci, wtyczki i logowania na tym urządzeniu nie są synchronizowane z twoimi innymi urządzeniami.",
   "w09dbb8fd": "Usunąć {name} z Twojego konta? Jeśli zostało zgubione lub skradzione albo mu nie ufasz, samo usunięcie nie wystarczy: zacznij też od nowa z nowymi kluczami.",
   "w4e4ddb2f": "Zgubione lub skradzione albo urządzenie, któremu nie ufasz? Samo usunięcie nie wystarczy: kto je ma, mógł skopiować Twoje klucze. Zacznij też od nowa z nowymi kluczami, w Ustawienia › Bezpieczeństwo.",
-  "wc214f319": "to urządzenie"
+  "wc214f319": "to urządzenie",
+  "w3013116a": "Strona internetowa",
+  "wd4666d84": "Otwarta dla stron internetowych",
+  "wd932754f": "Każdy w sieci może tu czytać i pisać",
+  "w1fde9678": "Kopiuj link dla strony internetowej",
+  "w976ad61e": "Każdy, kto ma link, może tu czytać i pisać, nie będąc w kręgu. Włączenie rozpoczyna nowy czat, więc nie da się tam przeczytać niczego, co powiedziano wcześniej.",
+  "wd4de33f1": "Ten czat jest na stronie internetowej. Każdy może przeczytać, co tu piszesz, i odpowiedzieć.",
+  "w1cf918f7": "Otworzyć tę przestrzeń dla stron internetowych? Jej czat zacznie się pusty dla wszystkich, a to, co tu dotąd powiedziano, zniknie z kręgu.",
+  "w680dfda3": "Ze strony internetowej"
 }

@@ -5,13 +5,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghost_messaging/app_state.dart';
+import 'package:ghost_messaging/automod/automod.dart';
 import 'package:ghost_messaging/circles/circles.dart';
+import 'package:ghost_messaging/circles/claude.dart';
 import 'package:ghost_messaging/net/crypto.dart';
 import 'package:ghost_messaging/net/forward_secrecy.dart' show MemoryFsStore;
 import 'package:ghost_messaging/net/hub_carrier.dart';
 import 'package:ghost_messaging/net/ml_kem.dart';
 import 'package:ghost_messaging/voice/hangout.dart';
+import 'package:ghost_messaging/voice/polls.dart';
+import 'package:ghost_messaging/voice/space_seals.dart';
 import 'package:ghost_messaging/voice/voice.dart';
+import 'package:ghost_messaging/voice/web_roster.dart';
 
 /// A circle's key changed when someone is put out (GMFB-26, lib/circles/circle_keys.dart, docs/FORWARD_SECRECY.md):
 /// the keys on their own, then circles on a stand-in for the relay's rooms, with a listener that keeps hearing what is
@@ -1168,6 +1173,258 @@ void main() {
       for (final b in ear.heard[channel.chatRoom] ?? const <Uint8List>[]) {
         expect(_opensWithSeedsOnly(c, b), isFalse, reason: 'nothing under the seed, which Sam holds');
       }
+    });
+
+    // Matt, 2026-12-12: "a real space linked to the alpha testers circle through the SDK ... users should be able to pick
+    // a username and chat from the website". The page is a room opened from the space's link alone, as the SDK opens it.
+    group('a space open to websites', () {
+      Future<HangoutRoom> room(Circles device, String seed, NetKeys who, String name) async {
+        final r = HangoutRoom(channel: device.bySeed(c.seed)!.channelOf(device.bySeed(c.seed)!.space(seed)!), route: _Route(hub, who.id), name: name, signer: KeysSigner(who))..circleKeys = device.keys;
+        await r.open();
+        closing.add(r.close);
+        return r;
+      }
+
+      Future<HangoutRoom> page(String link, NetKeys who) async {
+        final r = HangoutRoom(channel: VoiceChannel.fromLink(link)!, route: _Route(hub, who.id), name: 'Visitor', signer: KeysSigner(who))..circleKeys = null;
+        await r.open();
+        closing.add(r.close);
+        return r;
+      }
+
+      CircleSpace texting() => mine.bySeed(c.seed)!.spaces.firstWhere((s) => s.kind == SpaceKind.text);
+
+      /// Opens the circle's texting space, and answers its new seed.
+      Future<String> opened() async {
+        final was = texting();
+        expect(await mine.setWeb(mine.bySeed(c.seed)!, was.seed, true), isTrue);
+        final now = texting();
+        expect(now.seed, isNot(was.seed), reason: 'a seed of its own: the relay holds a month of what was said under the old one');
+        await _until(() => hers.bySeed(c.seed)!.space(now.seed)?.webOpen ?? false);
+        expect(hers.bySeed(c.seed)!.space(was.seed), isNull);
+        return now.seed;
+      }
+
+      Future<void> mirror(HangoutRoom r, {AutomodRules rules = AutomodRules.defaults}) {
+        final m = mine.bySeed(c.seed)!.manifest;
+        // One badly formed id among those put out has no page refuse them all.
+        return r.mirrorToWeb(admins: {...m.adminGrants.keys}, moderators: const {}, removed: {...m.removed, 'not an id', 'A' * 32}, rules: rules);
+      }
+
+      test('a page and the circle read each other; who the members are, and what came as the circle\'s alone, never reaches it', () async {
+        expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+        await _until(() => hers.keys!.current(c.seed) != null);
+        // Past the moments after the key changed, when the seed's key is no longer taken in the circle's other spaces.
+        for (final k in [mine.keys!, hers.keys!]) {
+          final real = k.clock;
+          k.clock = () => real() + CircleKeys.graceAfterChange.inMilliseconds + 1000;
+        }
+        final seed = await opened();
+        final ownerSpace = await room(mine, seed, owner, 'Owner'), hersSpace = await room(hers, seed, maya, 'Maya');
+        final visitor = NetKeys.generate();
+        final ear = _Route(hub, sam.id);
+        await ear.join(ownerSpace.channel.chatRoom, ownerSpace.channel.chatToken);
+        await mirror(ownerSpace, rules: const AutomodRules(level: AutomodLevel.strict));
+        await _settle();
+
+        // An app from before this is in it too: what it says goes under the circle's key, for the circle.
+        final old = hersSpace.channel;
+        final words = {'t': 'msg', 'id': 'a' * 32, 'x': 'from an older app', 'at': DateTime.now().millisecondsSinceEpoch, 'n': 'Maya'};
+        final older = _Route(hub, maya.id);
+        await older.join(old.chatRoom, old.chatToken);
+        final seal = NetCrypto.sign(maya, SpaceSeals.messageBytes(old.chatRoom, maya.id, words, SpaceSeals.wordsHash('from an older app', const [])));
+        older.send(old.chatRoom, hers.keys!.seal(c.seed, old.key, 'space', utf8.encode(jsonEncode({...words, 'sl': SpaceSeals.pack(maya.public, seal)})))!);
+        await _until(() => ownerSpace.messages.any((m) => m.text == 'from an older app'));
+        expect(ownerSpace.messages.map((m) => m.text), contains('from an older app'));
+
+        final web = await page(ownerSpace.channel.link, visitor);
+        await _settle(200);
+        expect(web.messages, isEmpty);
+        expect(web.present.values.where((x) => x.name.isNotEmpty), isEmpty, reason: 'members who have not written there are not named');
+
+        expect(web.send('hello from the website'), isTrue);
+        await _until(() => ownerSpace.messages.any((m) => m.text == 'hello from the website') && hersSpace.messages.any((m) => m.text == 'hello from the website'));
+        expect(hersSpace.messages.map((m) => m.text), contains('hello from the website'));
+        expect(hersSpace.send('hello from the app'), isTrue);
+        await _until(() => web.messages.any((m) => m.text == 'hello from the app') && ownerSpace.messages.any((m) => m.text == 'hello from the app'));
+        expect(web.messages.map((m) => m.text), ['hello from the website', 'hello from the app']);
+        await _until(() => web.present[maya.id]?.name == 'Maya');
+        expect(web.present[maya.id]?.name, 'Maya', reason: 'named once she has written');
+        expect(web.present[owner.id]?.name ?? '', '');
+
+        // Only those in the circle are taken for it: what its Claude answers, which its owner pays for.
+        HangoutMessage at(HangoutRoom r, String text) => r.messages.firstWhere((m) => m.text == text);
+        expect(ownerSpace.fromCircle(at(ownerSpace, 'hello from the app')), isTrue);
+        expect(ownerSpace.fromCircle(at(ownerSpace, 'hello from the website')), isFalse);
+
+        // A reply to what is the circle's alone carries its words.
+        expect(hersSpace.sendWith(text: 'about the older one', reply: SpaceReply.of(at(ownerSpace, 'from an older app'))), isTrue);
+        await _until(() => ownerSpace.messages.any((m) => m.text == 'about the older one'));
+        expect(ownerSpace.messages.map((m) => m.text), contains('about the older one'));
+
+        // Claude, on a connection of its own that came since: asked by the circle alone it answers so, and asked where
+        // pages read, it goes by what they read (lib/circles/claude.dart).
+        final asked = at(ownerSpace, 'from an older app');
+        expect(ownerSpace.circleOnly(asked), isTrue);
+        final publicly = ClaudeHost.historyFor(ownerSpace, at(ownerSpace, 'hello from the app')).join('\n');
+        expect(publicly, contains('hello from the website'));
+        expect(publicly, isNot(contains('from an older app')));
+        final claude = await room(hers, seed, NetKeys.generate(), 'Claude');
+        claude.keepForCircle(asked.id);
+        expect(claude.sendWith(text: 'an answer for the circle', reply: SpaceReply.of(asked), thread: asked.id), isTrue);
+        await _until(() => ownerSpace.messages.any((m) => m.text == 'an answer for the circle'));
+        expect(ownerSpace.circleOnly(at(ownerSpace, 'an answer for the circle')), isTrue);
+        // Gone before anyone new comes: the lowest id there answers them, and it has only what was said since it came.
+        await claude.close();
+        await _settle(100);
+
+        // A page come later is handed what pages may read; one of the circle come new, all of it.
+        final late = await page(ownerSpace.channel.link, NetKeys.generate());
+        final phone = await room(hers, seed, maya, 'Maya');
+        await _until(() => ['from an older app', 'hello from the website', 'hello from the app', 'about the older one'].every((w) => phone.messages.any((m) => m.text == w)) && late.messages.any((m) => m.text == 'hello from the app'));
+        expect(phone.messages.map((m) => m.text), containsAll(['from an older app', 'hello from the website', 'hello from the app', 'about the older one']));
+        expect(late.messages.map((m) => m.text), contains('hello from the app'));
+        await _settle(200);
+        for (final p in [web, late]) {
+          expect(p.messages.map((m) => m.text), everyElement(isNot(anyOf('from an older app', 'about the older one'))));
+        }
+        final read = [for (final b in ear.heard[ownerSpace.channel.chatRoom] ?? const <Uint8List>[]) if (NetCrypto.open(ownerSpace.channel.key, b) case final clear?) utf8.decode(clear)].join();
+        expect(read, contains('hello from the app'));
+        for (final secret in ['from an older app', 'an answer for the circle', 'about the older one', '"ph"', '"st":', '"u":']) {
+          expect(read, isNot(contains(secret)));
+        }
+
+        // A vote, a reaction, an edit and an approval each name what they are about: inside, where that is the circle's.
+        final mineOnly = at(hersSpace, 'about the older one');
+        expect(hersSpace.sendPoll('a poll for everyone', const PollSpec(options: ['yes', 'no'])), isTrue);
+        hersSpace.edit(mineOnly, 'about the older one, changed');
+        hersSpace.react(mineOnly, '👍');
+        await _until(() => ownerSpace.messages.any((m) => m.text == 'about the older one, changed'));
+        expect(await ownerSpace.approve(HeldMessage(at(ownerSpace, 'about the older one, changed'), automodCheck(''))), isTrue);
+        final asks = await page(ownerSpace.channel.link, NetKeys.generate());
+        await _until(() => asks.messages.any((m) => m.text == 'hello from the app'));
+        await _settle(200);
+        final since = [for (final b in ear.heard[ownerSpace.channel.chatRoom] ?? const <Uint8List>[]) if (NetCrypto.open(ownerSpace.channel.key, b) case final clear?) utf8.decode(clear)].join();
+        expect(since, contains('a poll for everyone'));
+        expect(since, isNot(contains(mineOnly.id)));
+
+        // Its deletion too, told to a page that already knows its id's first letters, as the reviewer tried.
+        ownerSpace.delete(at(ownerSpace, 'from an older app'));
+        final probe = _Route(hub, sam.id);
+        await probe.join(ownerSpace.channel.chatRoom, ownerSpace.channel.chatToken);
+        final nosy = NetKeys.generate(), asking = _Route(hub, nosy.id);
+        await asking.join(ownerSpace.channel.chatRoom, ownerSpace.channel.chatToken);
+        asking.send(ownerSpace.channel.chatRoom, NetCrypto.seal(ownerSpace.channel.key, utf8.encode(jsonEncode({'t': 'sync?', 'since': 0, 'have': [HangoutRoom.syncMark('a' * 32)]}))));
+        await _settle(200);
+        final told = [for (final b in probe.heard[ownerSpace.channel.chatRoom] ?? const <Uint8List>[]) if (NetCrypto.open(ownerSpace.channel.key, b) case final clear?) utf8.decode(clear)].join();
+        expect(told, contains('hello from the app'));
+        expect(told, isNot(contains('a' * 32)));
+        expect(since, isNot(contains('a' * 32)));
+
+        // What a page goes by: whoever the circle put out is banned, and the automod is the circle's.
+        final r = ownerSpace.webRoster!;
+        expect(r.banned, {sam.id});
+        expect(r.epoch, 1);
+        expect(read, contains(r.json['s'] as String));
+        expect(web.automod.level, AutomodLevel.strict);
+        // Said again, nothing having changed, it is the same one.
+        await mirror(ownerSpace, rules: const AutomodRules(level: AutomodLevel.strict));
+        expect(ownerSpace.webRoster!.json['s'], r.json['s']);
+        expect(WebRoster.read(r.json, owner: ownerSpace.channel.owner, room: 'b' * 32), isNull, reason: 'of its own space alone');
+      });
+
+      test('closed, it keeps its chat and a page reads nothing more nor is heard; opened again, the old link opens nothing', () async {
+        // The circle has no key of its own yet: an app from before this would say all it says under the key the link gives.
+        expect(mine.keys!.current(c.seed), isNull);
+        final seed = await opened();
+        expect(mine.keys!.current(c.seed), isNotNull);
+        await _until(() => hers.keys!.current(c.seed) != null);
+        expect(hers.bySeed(c.seed)!.manifest.extra['ke'], 1, reason: 'a device without the key yet knows there is one');
+        final ownerSpace = await room(mine, seed, owner, 'Owner'), hersSpace = await room(hers, seed, maya, 'Maya');
+        final link = ownerSpace.channel.link;
+        final web = await page(link, NetKeys.generate());
+        expect(ownerSpace.send('while it was open'), isTrue);
+        await _until(() => web.messages.isNotEmpty && hersSpace.messages.isNotEmpty);
+        expect(web.messages.map((m) => m.text), ['while it was open']);
+
+        expect(await mine.setWeb(mine.bySeed(c.seed)!, seed, false), isTrue);
+        await _until(() => !(hers.bySeed(c.seed)!.space(seed)!.webOpen));
+        ownerSpace.updateChannel(mine.bySeed(c.seed)!.channelOf(mine.bySeed(c.seed)!.space(seed)!));
+        hersSpace.updateChannel(hers.bySeed(c.seed)!.channelOf(hers.bySeed(c.seed)!.space(seed)!));
+        expect(ownerSpace.channel.web, 0);
+        expect(ownerSpace.send('just us again'), isTrue);
+        await _until(() => hersSpace.messages.any((m) => m.text == 'just us again'));
+        expect(hersSpace.messages.map((m) => m.text), ['while it was open', 'just us again']);
+        web.send('still there?');
+        await _settle(200);
+        expect(web.messages.map((m) => m.text), isNot(contains('just us again')));
+        expect(ownerSpace.messages.map((m) => m.text), isNot(contains('still there?')));
+
+        final again = await opened();
+        final fresh = await room(mine, again, owner, 'Owner');
+        expect(fresh.channel.link, isNot(link));
+        expect(fresh.channel.chatRoom, isNot(ownerSpace.channel.chatRoom));
+      });
+
+      test('someone put out who comes back by the link, holding the seed and the keys from before, is taken for a page\'s visitor', () async {
+        final seed = await opened();
+        final o = await room(mine, seed, owner, 'Owner');
+        await _until(() => his.keys!.current(c.seed) != null);
+        final again = NetKeys.generate();
+        final back = await room(his, seed, again, 'Sam');
+        expect(back.send('while still in the circle'), isTrue);
+        await _until(() => o.messages.isNotEmpty);
+        expect(o.fromCircle(o.messages.single), isTrue);
+
+        expect(await mine.removeMember(mine.bySeed(c.seed)!, sam.id), isTrue);
+        final real = mine.keys!.clock;
+        mine.keys!.clock = () => real() + CircleKeys.graceAfterChange.inMilliseconds + 1000;
+        expect(back.send('after being put out'), isTrue);
+        await _until(() => o.messages.length == 2);
+        expect(o.fromCircle(o.messages.last), isFalse);
+        expect(o.fromCircle(o.messages.first), isTrue, reason: 'shown as it came, whatever the key is now');
+        final kept = HangoutRoom(channel: o.channel, route: _Route(hub, owner.id), name: 'Owner', store: o.store)..circleKeys = mine.keys;
+        expect([for (final m in kept.messages) kept.fromCircle(m)], [true, false], reason: 'and after a restart');
+      });
+
+      test('marked open by hand over the seed it had, what this device held before is never handed to a page', () async {
+        final s = texting();
+        final o = await room(mine, s.seed, owner, 'Owner');
+        expect(o.send('said before'), isTrue);
+        final at = o.channel;
+        o.updateChannel(VoiceChannel(seed: at.seed, name: at.name, kind: at.kind, owner: at.owner, circle: at.circle, web: 1));
+        expect(o.send('said since'), isTrue);
+        final p = await page(at.link, NetKeys.generate());
+        await _until(() => p.messages.isNotEmpty);
+        await _settle(200);
+        expect(p.messages.map((m) => m.text), ['said since']);
+      });
+
+      test('only whoever manages spaces opens one, and every device checks it; never one with a call, read-only, or an old list put back', () async {
+        final text = texting(), voice = mine.bySeed(c.seed)!.spaces.firstWhere((s) => s.kind == SpaceKind.voice);
+        expect(await hers.setWeb(hers.bySeed(c.seed)!, text.seed, true), isFalse, reason: 'a member');
+        expect(await mine.setWeb(mine.bySeed(c.seed)!, voice.seed, true), isFalse, reason: 'it has a call');
+        // A member's own list with the mark in it, signed with her key: no list at all to anyone.
+        final m = mine.bySeed(c.seed)!.manifest;
+        final forged = await m.next(spaces: [for (final s in m.spaces) s.seed == text.seed ? s.copyWith(extra: {...s.extra, 'web': 1}) : s]).signedBy(maya.id, maya.public, (b) async => NetCrypto.sign(maya, b));
+        expect(mine.bySeed(c.seed)!.merged(forged), isNull);
+
+        // The list from before it was opened, and the one from while it was, put back by a relay: neither is taken.
+        final before = m;
+        final seed = await opened();
+        final during = mine.bySeed(c.seed)!.manifest;
+        expect(hers.bySeed(c.seed)!.merged(before), isNull);
+        expect(await mine.setWeb(mine.bySeed(c.seed)!, seed, false), isTrue);
+        await _until(() => !(hers.bySeed(c.seed)!.space(seed)!.webOpen));
+        expect(hers.bySeed(c.seed)!.merged(during), isNull);
+
+        // Made read-only while open: nothing more goes under the key its link gives.
+        final open = await opened();
+        expect(await mine.setReadOnly(mine.bySeed(c.seed)!, open, true), isTrue);
+        final shut = mine.bySeed(c.seed)!;
+        expect(shut.space(open)!.webOpen, isFalse);
+        expect(shut.channelOf(shut.space(open)!).web, 0);
+      });
     });
 
     test('past the moments after a change, the seed\'s key is not taken in a space: someone holding it can\'t write there', () async {

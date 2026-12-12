@@ -3351,5 +3351,13 @@
   "w1d9d6f63": "Es antwortet, dass für dein Konto nichts aufbewahrt wird, obwohl dieses Gerät es dort aufbewahrt gesehen hat. Bis es zurück ist, werden Plugins und Anmeldungen auf diesem Gerät nicht mit deinen anderen Geräten synchronisiert.",
   "w09dbb8fd": "{name} aus deinem Konto entfernen? Wenn es verloren ging, gestohlen wurde oder du ihm nicht traust, reicht Entfernen nicht: Fang außerdem mit neuen Schlüsseln neu an.",
   "w4e4ddb2f": "Verloren, gestohlen oder ein Gerät, dem du nicht traust? Entfernen reicht nicht: Wer es hat, kann deine Schlüssel kopiert haben. Fang außerdem mit neuen Schlüsseln neu an, unter Einstellungen › Sicherheit.",
-  "wc214f319": "dieses Gerät"
+  "wc214f319": "dieses Gerät",
+  "w3013116a": "Website",
+  "wd4666d84": "Für Websites offen",
+  "wd932754f": "Jeder im Web kann hier lesen und schreiben",
+  "w1fde9678": "Link für eine Website kopieren",
+  "w976ad61e": "Wer den Link hat, kann hier lesen und schreiben, ohne im Kreis zu sein. Beim Einschalten beginnt ein neuer Chat, sodass dort nichts von früher gelesen werden kann.",
+  "wd4de33f1": "Dieser Chat ist auf einer Website. Jeder kann lesen, was du hier schreibst, und antworten.",
+  "w1cf918f7": "Diesen Raum für Websites öffnen? Der Chat beginnt für alle leer, und was hier bisher gesagt wurde, verschwindet aus dem Kreis.",
+  "w680dfda3": "Von der Website"
 }

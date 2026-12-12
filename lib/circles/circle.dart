@@ -253,6 +253,20 @@ class CircleSpace {
   /// A build from before passes over the key, and lets anyone in.
   bool get adminsOnly => extra['adm'] == true && kind.hasVoice;
 
+  /// This space's chat and websites (`extra['web']`; Matt, 2026-12-12: "a real space linked to the alpha testers circle
+  /// through the SDK ... users should be able to pick a username and chat from the website"). Above 0 (when it was opened,
+  /// ms): anyone holding its link can read and write its chat, on a page with the SDK's chat (lib/voice/hangout.dart). 0:
+  /// it was open once and is the circle's alone again. Null: never open. It is opened with a seed of its own, new each
+  /// time (Circles.setWeb), so the link gives nothing said before.
+  int? get web => extra['web'] is int ? extra['web'] as int : null;
+
+  /// Whether it is open to websites now: marked so, and still of a kind that may be ([webMay]).
+  bool get webOpen => (web ?? 0) > 0 && webMay;
+
+  /// Whether this space may be opened to websites: a texting space everyone writes in, with no call, nor a phone that
+  /// texts what is said there (lib/circles/sms_space.dart).
+  bool get webMay => kind == SpaceKind.text && kindWire == null && extra['rdo'] != true && extra['sms'] == null && blendHost == null && blendGuest == null;
+
   /// The keys this build reads; whatever else a space carries is kept in [extra].
   static const _known = {'s', 'n', 'k', 'o', 'g'};
 
@@ -984,7 +998,7 @@ class Circle {
     final blend = guest != null || space.blendHost != null;
     // An admins-only space's call is bound to the owner's key, for the relay to keep all but the admins out of it.
     final only = space.adminsOnly && !blend && RegExp(r'^0[23][0-9a-f]{64}$').hasMatch(manifest.owner);
-    return VoiceChannel(seed: space.seed, name: space.name, kind: space.kind, owner: guest?.hostOwner ?? owner, circle: seed, blend: blend, adminsOnlyBy: only ? manifest.owner : null);
+    return VoiceChannel(seed: space.seed, name: space.name, kind: space.kind, owner: guest?.hostOwner ?? owner, circle: seed, blend: blend, adminsOnlyBy: only ? manifest.owner : null, web: space.web == null ? null : (space.webOpen && manifest.extra['pay'] == null ? space.web : 0));
   }
 
   /// Every space of the circle, as spaces.

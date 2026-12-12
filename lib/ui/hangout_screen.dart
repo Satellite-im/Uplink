@@ -343,7 +343,22 @@ class _HangoutScreenState extends State<HangoutScreen> {
                     Expanded(child: HangoutChat(room: room, bottom: bottom)),
                   ])
                 : HangoutChat(room: room, bottom: bottom);
-        final chat = chatOver(bottom);
+        // Open to websites (CircleSpace.web): said to everyone in it, over the chat, whoever opened it.
+        final said = chatOver(bottom);
+        final chat = !(room?.channel ?? widget.channel).webOpen
+            ? said
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  key: const ValueKey('space-web-notice'),
+                  padding: EdgeInsetsDirectional.fromSTEB(t.space(4), t.space(2), t.space(4), t.space(1)),
+                  child: Row(children: [
+                    AppIcon(Lucide.globe, size: 14, color: t.color('app-ink-3')),
+                    SizedBox(width: t.space(2)),
+                    Expanded(child: Tr('This chat is on a website. Anyone can read what you write here, and write back.', style: pageText(t, t.fontSize('sm'), color: t.color('app-ink-3')))),
+                  ]),
+                ),
+                Expanded(child: said),
+              ]);
         // A blend this device's circle is no longer in (lib/circles/blends.dart outOf): what was said while it was, and
         // why nothing more comes, in the composer's place; no call to come into, where it would hear nobody.
         if (room != null && room.outOfBlend) return _page(room, actions: [_membersButton(context, room)], body: chat);
@@ -1972,6 +1987,7 @@ class _Message extends StatelessWidget {
                 if (_claude) const ClaudeTag(small: true) else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: 15),
                 // In a blend, the circle they write from (lib/circles/blend.dart).
                 if (_tag case final tag?) ...[SizedBox(width: t.space(1)), CircleTagChip(tag: tag, small: true)],
+                if (!room.fromCircle(m)) ...[SizedBox(width: t.space(1)), _FromWebsite(id: m.id)],
               ]),
             ),
           // Your own run in a blend says your circle too, over its first bubble.
@@ -2071,6 +2087,7 @@ extension on _Message {
         if (_claude) const ClaudeTag() else VerifiedBadge(id: m.from, username: room.usernames[m.from], me: m.from == room.me, size: size),
         // In a blend, the circle they write from (lib/circles/blend.dart).
         if (_tag case final tag?) ...[SizedBox(width: t.space(2)), CircleTagChip(tag: tag, small: true)],
+        if (!room.fromCircle(m)) ...[SizedBox(width: t.space(2)), _FromWebsite(id: m.id)],
       ]),
       mentionsMe: mentionsMe,
       onMenu: menu,
@@ -2161,6 +2178,23 @@ Future<void> showSpaceMembers(BuildContext context, HangoutRoom room) {
 /// Whether a circle's space lets this install invite people (its roles, then the space's own overrides: Deny, As the
 /// circle says or Allow; Matt, 2026-11-18: "tri toggles for permissions"). Always outside a circle.
 bool _circleInvites(VoiceChannel channel) => Circles.instance.allows(channel, CirclePerm.invite);
+
+/// Beside the name of someone who wrote from a website, in a space open to them (CircleSpace.web): the name is whatever
+/// they typed, a member's too if they liked.
+class _FromWebsite extends StatelessWidget {
+  const _FromWebsite({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Row(key: ValueKey('space-from-website-$id'), mainAxisSize: MainAxisSize.min, children: [
+      AppIcon(Lucide.globe, size: 12, color: t.color('app-ink-3')),
+      SizedBox(width: t.space(1)),
+      Tr('From the website', style: pageText(t, t.fontSize('xs'), color: t.color('app-ink-3'))),
+    ]);
+  }
+}
 
 /// Everyone a space knows, for its member list and its settings: the owner, whoever is here now, whoever has been given
 /// a role, and you; not the banned.

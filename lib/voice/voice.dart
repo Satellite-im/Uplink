@@ -78,7 +78,7 @@ enum SpaceKind {
 /// from the source, and no browser or phone engine sends uncompressed sound or picture.
 @immutable
 class VoiceChannel {
-  const VoiceChannel({required this.seed, required this.name, this.group, this.mine = false, this.owner = '', this.kind = SpaceKind.voice, this.circle, this.blend = false, this.adminsOnlyBy});
+  const VoiceChannel({required this.seed, required this.name, this.group, this.mine = false, this.owner = '', this.kind = SpaceKind.voice, this.circle, this.blend = false, this.adminsOnlyBy, this.web});
 
   /// 32 bytes in hex: everything else comes from it.
   final String seed;
@@ -112,6 +112,13 @@ class VoiceChannel {
   /// (relay/lib/hub.dart Hub.adminsOnlyName), so the relay keeps everyone else out (Matt, 2026-12-01: "make the relay
   /// enforce it too"). Not kept in the space's JSON: the circle's list says it.
   final String? adminsOnlyBy;
+
+  /// Where a circle's space is open to websites (CircleSpace.webOpen; Matt, 2026-12-12): above 0 while it is, and its chat
+  /// is sealed with the space's own [key], as a standalone space's is, so a page holding its [link] can read and write it.
+  /// 0 where it was once: its link is about, so nothing is ever sealed with that key again. Null for every other space.
+  /// Not kept in the space's JSON: the circle's list says it.
+  final int? web;
+  bool get webOpen => (web ?? 0) > 0;
 
   /// Whether it has a call: a [SpaceKind.voice] space, or a group's channel.
   bool get hasVoice => kind.hasVoice;
@@ -158,7 +165,7 @@ class VoiceChannel {
   bool get hangout => group == null;
 
   VoiceChannel copyWith({bool? mine, String? name, SpaceKind? kind}) =>
-      VoiceChannel(seed: seed, name: name ?? this.name, group: group, mine: mine ?? this.mine, owner: owner, kind: kind ?? this.kind, circle: circle, blend: blend, adminsOnlyBy: adminsOnlyBy);
+      VoiceChannel(seed: seed, name: name ?? this.name, group: group, mine: mine ?? this.mine, owner: owner, kind: kind ?? this.kind, circle: circle, blend: blend, adminsOnlyBy: adminsOnlyBy, web: web);
 
   /// As kept and shared: the seed, the name, and `m`, `o` and `k` only where they aren't the usual. The group and the
   /// circle are not carried.

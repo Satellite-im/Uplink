@@ -126,6 +126,17 @@ class SpaceSeals {
 
   static Map<String, Object?> sdkPacket(Map<String, Object?> what, Map<String, Object?> fields, List<int> signature) => {'t': what['t'], 'sg': NetCrypto.hex(signature), ...fields};
 
+  /// What checking the SDK's signature on [said] asks (a packet's own text, read as [m]), by [from] in [room]: what was
+  /// signed is the text to the letter, less its `t` and `sg`, which go first. Null where it isn't signed so, or by
+  /// anyone but [from].
+  static SealJob? sdkJob(String said, Map<String, dynamic> m, {required String room, required String from}) {
+    final t = m['t'], sg = m['sg'], k = m['k'];
+    if (t is! String || sg is! String || k is! String || !RegExp(r'^[0-9a-f]{128}$').hasMatch(sg) || !RegExp(r'^0[23][0-9a-f]{64}$').hasMatch(k)) return null;
+    final head = '{"t":"$t","sg":"$sg",';
+    if (!said.startsWith(head) || NetCrypto.idOf(NetCrypto.unhex(k)) != from) return null;
+    return (key: NetCrypto.unhex(k), bytes: utf8.encode('ghost-hangout signed v1|$room|$t|{${said.substring(head.length)}'), sig: NetCrypto.unhex(sg));
+  }
+
   /// [j] as canonical JSON: a map's keys in order (by UTF-16 code units), nothing between the parts, a string with
   /// only `"`, `\` and control characters escaped (`\u00xx`), a whole number below 2^53 in its digits, any other number
   /// as `f` and the 16 hex digits of its IEEE 754 bits. A browser and a computer write the same: `1.0` is `1` on both,
